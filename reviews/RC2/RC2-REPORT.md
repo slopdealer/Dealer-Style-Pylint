@@ -101,3 +101,12 @@ series: series patch 0042 (S023's skip of the unread Compare inference in `_chec
 stock; pandas slice identical to stock afterwards, seven-phase parity 7/7, regression files 22/22 + 7/7. Confirmation
 and wheels re-run on the corrected bytes (see the confirmation section for the final figure). Details and the lesson in
 `CHANGES-RC2.md`.
+
+## Installed console script vs stock (fresh venvs, 2026-09-23)
+
+Installed wheels in fresh venvs (stock installed from the pinned upstream trees), six paired seven-phase rounds, CPU 42, output identical across all four arms and every round: yes
+
+| entry point (installed) | stock median | league median | saved | wins | peak RSS vs stock |
+|---|---:|---:|---:|---:|---:|
+| `pylint` console script | 42.656 s | 29.603 s | **30.62%** | 6/6 | +6.8% smaller |
+| `python -m pylint` | 42.678 s | 23.986 s | **43.82%** | 6/6 | +7.0% smaller |

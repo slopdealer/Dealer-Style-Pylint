@@ -92,8 +92,15 @@ change and every stated contract in this release.
 | Entry point | Fast exit | Pacing | Measured saving vs stock |
 |---|---|---|---|
 | `python -m pylint` | yes, when the interpreter launched the module | yes | 43.54% whole-command, 42/42, CPython 3.14 (judge, 42 rounds) |
-| installed `pylint` console script | yes: the script routes through the process-owning module boundary (`pylint._console`) with the same guards | yes | parity 42/42 on the installed wheels; the plugin timings above were taken through both entry points with matching results; no separate 42-round console figure is claimed |
+| installed `pylint` console script | yes: the script routes through the process-owning module boundary (`pylint._console`) with the same guards | yes | **30.62%** whole-command vs stock's installed console script, 6/6 (six rounds, fresh venvs; table below) |
 | `run_pylint()` / `pylint.lint.Run(...)` from your own code | no (never armed for callers) | yes, for the duration of the command | lint-time saving only; no separate number claimed |
+
+Installed wheels in fresh venvs (stock installed from the pinned upstream trees), six paired seven-phase rounds, CPU 42, output identical across all four arms and every round: yes:
+
+| entry point (installed) | stock median | league median | saved | wins | peak RSS vs stock |
+|---|---:|---:|---:|---:|---:|
+| `pylint` console script | 42.656 s | 29.603 s | **30.62%** | 6/6 | +6.8% smaller |
+| `python -m pylint` | 42.678 s | 23.986 s | **43.82%** | 6/6 | +7.0% smaller |
 
 The console script gets the same treatment because the wheel's entry point is defined as the owned module
 route rather than the public `run_pylint` function; the 21-case console boundary witness (RECORD ownership,
