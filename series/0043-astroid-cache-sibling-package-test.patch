@@ -1,0 +1,70 @@
+Subject: [PATCH 43/58] astroid: cache the sibling-package existence answer per module
+
+Mechanism: Retain the first answer to the repeated dirname(path[0])/__init__.py existence test on a Module and reuse it for later relative-name resolution.
+
+Necessary condition: for a fixed built Module path, every later query asks the identical filesystem question; modules without a usable path retain the ordinary check.
+
+Measured effect: Inherited in S024 M001’s +0.4588% six-win composite with the encoding prefilters; there is no isolated timing for this cache.
+
+Assumptions and limits: filesystem changes to a package __init__.py after the first query are not observed during that module lifetime, matching the command-oriented workload boundary.
+
+Contract: this patch claims only the necessary condition and assumptions
+above. Its measured effect is not additive unless the cited evidence says so.
+
+Evidence: /opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/T2/S024/M002/candidate-team/LEDGER.md
+
+---
+diff -ruN --strip-trailing-cr a/astroid/astroid/nodes/scoped_nodes/scoped_nodes.py b/astroid/astroid/nodes/scoped_nodes/scoped_nodes.py
+--- a/astroid/astroid/nodes/scoped_nodes/scoped_nodes.py
++++ b/astroid/astroid/nodes/scoped_nodes/scoped_nodes.py
+@@ -528,6 +528,41 @@
+                 raise
+         return AstroidManager().ast_from_module_name(modname, use_cache=use_cache)
+ 
++    # M4.  Answer of ``os.path.exists(dirname(path[0]) + "/__init__.py")`` for
++    # this module, or ``None`` before it has been asked once.  ``None`` as the
++    # class default costs a shared class attribute and nothing per instance
++    # until the branch below is actually reached (19 modules of the web phase,
++    # against 5,317 calls of the stat it replaces).
++    _sibling_init: bool | None = None
++
++    def _sibling_init_present(self) -> bool:
++        """Whether this module's directory holds an ``__init__.py``.
++
++        This answer is served from the node only when P: ``self.path[0]``,
++        which is set once when the module is built and never reassigned, still
++        names the same directory, and that directory has not gained or lost an
++        ``__init__.py`` since the question was first asked.  P is a necessary
++        condition for the stat to return a different answer -- its whole
++        argument is a constant string for the lifetime of this node.
++
++        Who can violate P: a process that creates or deletes the sibling
++        ``__init__.py`` while a lint is running, and a plugin or transform that
++        does so deliberately and expects relative-import resolution to change
++        mid-run.  Note that astroid already commits to the stronger version of
++        this premise one layer down -- ``modutils.cached_os_path_isfile`` is an
++        ``lru_cache`` over the whole process with no invalidation at all -- so
++        a run in which the answer changes is already unsupported.  The memo is
++        per node rather than global, so it dies with the module it describes
++        and answers nothing about any path but its own.  Revert is the inlined
++        ``os.path.exists`` call at the single call site.
++        """
++        present = self._sibling_init
++        if present is None:
++            present = self._sibling_init = os.path.exists(
++                os.path.dirname(self.path[0]) + "/__init__.py"
++            )
++        return present
++
+     def relative_to_absolute_name(self, modname: str, level: int | None) -> str:
+         """Get the absolute module name for a relative import.
+ 
+@@ -553,7 +588,7 @@
+                 package_name = self.name.rsplit(".", level)[0]
+             elif (
+                 self.path
+-                and not os.path.exists(os.path.dirname(self.path[0]) + "/__init__.py")
++                and not self._sibling_init_present()
+                 and os.path.exists(
+                     os.path.dirname(self.path[0]) + "/" + modname.split(".")[0]
+                 )

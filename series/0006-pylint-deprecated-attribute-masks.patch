@@ -1,0 +1,183 @@
+Subject: [PATCH 06/58] pylint: reject impossible deprecated attribute tails with masks
+
+Mechanism: Track length/first/last character masks for configured attribute tails and
+fall back after tracked mutations or provider customization.
+
+Necessary condition: an exact configured tail must set all three bits; collisions admit more
+work, never justify a rejection. The full qualified-name test remains final.
+
+Measured effect: S018 composite +0.5565%, 40/42 wins; RSS saved 0.0940%. Counters: 25,893
+visits, 24,944 rejections, 949 admissions, 29 reports; web 5,236/5,052/184/18.
+These establish work removed, not the isolated cost of the admission machinery.
+
+Assumptions and limits: ordinary attribute spelling and built-in provider. Untracked base-set
+mutation and observable skipped inference remain public-API limits; masks
+are not valid for rules that also match raw tokens.
+
+Contract: this patch claims only the necessary condition and assumptions
+above. Its measured effect is not additive unless the cited evidence says so.
+
+Evidence: /opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/knowledge/S018.md
+
+---
+diff -ruN --strip-trailing-cr a/pylint/pylint/checkers/stdlib.py b/pylint/pylint/checkers/stdlib.py
+--- a/pylint/pylint/checkers/stdlib.py
++++ b/pylint/pylint/checkers/stdlib.py
+@@ -24,6 +24,84 @@
+ 
+ DeprecationDict = dict[tuple[int, int, int], set[str]]
+ 
++
++class _DeprecatedAttributeSet(set[str]):
++    """Track mutations that make the static attribute-tail masks stale."""
++
++    __slots__ = ("_dirty",)
++
++    def __init__(self, iterable: Iterable[str] = ()) -> None:
++        super().__init__(iterable)
++        self._dirty = bool(self)
++
++    def add(self, element: str) -> None:
++        self._dirty = True
++        super().add(element)
++
++    def clear(self) -> None:
++        self._dirty = True
++        super().clear()
++
++    def discard(self, element: str) -> None:
++        self._dirty = True
++        super().discard(element)
++
++    def difference_update(self, *others: Iterable[str]) -> None:
++        self._dirty = True
++        super().difference_update(*others)
++
++    def intersection_update(self, *others: Iterable[str]) -> None:
++        self._dirty = True
++        super().intersection_update(*others)
++
++    def pop(self) -> str:
++        self._dirty = True
++        return super().pop()
++
++    def remove(self, element: str) -> None:
++        self._dirty = True
++        super().remove(element)
++
++    def symmetric_difference_update(self, other: Iterable[str]) -> None:
++        self._dirty = True
++        super().symmetric_difference_update(other)
++
++    def update(self, *others: Iterable[str]) -> None:
++        self._dirty = True
++        super().update(*others)
++
++    def __iand__(self, other: Iterable[str]) -> _DeprecatedAttributeSet:
++        self._dirty = True
++        return super().__iand__(other)
++
++    def __ior__(self, other: Iterable[str]) -> _DeprecatedAttributeSet:
++        self._dirty = True
++        return super().__ior__(other)
++
++    def __isub__(self, other: Iterable[str]) -> _DeprecatedAttributeSet:
++        self._dirty = True
++        return super().__isub__(other)
++
++    def __ixor__(self, other: Iterable[str]) -> _DeprecatedAttributeSet:
++        self._dirty = True
++        return super().__ixor__(other)
++
++
++def _deprecated_attribute_masks(names: Iterable[str]) -> tuple[int, int, int]:
++    """Build cheap necessary-condition masks for configured attribute tails."""
++    length_mask = 0
++    first_mask = 0
++    last_mask = 0
++    for name in names:
++        tail = name.rsplit(".", 1)[-1]
++        if not tail:
++            continue
++        length_mask |= 1 << (len(tail) & 63)
++        first_mask |= 1 << (ord(tail[0]) & 63)
++        last_mask |= 1 << (ord(tail[-1]) & 63)
++    return length_mask, first_mask, last_mask
++
++
+ OPEN_FILES_MODE = ("open", "file")
+ OPEN_FILES_FUNCS = (*OPEN_FILES_MODE, "read_text", "write_text")
+ UNITTEST_CASE = "unittest.case"
+@@ -524,6 +602,18 @@
+ }
+ 
+ 
++(
++    _DEPRECATED_ATTRIBUTE_LENGTH_MASK,
++    _DEPRECATED_ATTRIBUTE_FIRST_MASK,
++    _DEPRECATED_ATTRIBUTE_LAST_MASK,
++) = _deprecated_attribute_masks(
++    name
++    for since_vers, names in DEPRECATED_ATTRIBUTES.items()
++    if since_vers <= sys.version_info
++    for name in names
++)
++
++
+ def _check_mode_str(mode: Any) -> bool:
+     # check type
+     if not isinstance(mode, str):
+@@ -684,7 +774,9 @@
+         self._deprecated_arguments: dict[str, tuple[tuple[int | None, str], ...]] = {}
+         self._deprecated_classes: dict[str, set[str]] = {}
+         self._deprecated_decorators: set[str] = set()
+-        self._deprecated_attributes: set[str] = set()
++        self._deprecated_attributes: _DeprecatedAttributeSet = (
++            _DeprecatedAttributeSet()
++        )
+ 
+         for since_vers, func_list in DEPRECATED_METHODS[sys.version_info[0]].items():
+             if since_vers <= sys.version_info:
+@@ -701,9 +793,33 @@
+         for since_vers, attribute_list in DEPRECATED_ATTRIBUTES.items():
+             if since_vers <= sys.version_info:
+                 self._deprecated_attributes.update(attribute_list)
++        self._deprecated_attributes._dirty = False
+         # Modules are checked by the ImportsChecker, because the list is
+         # synced with the config argument deprecated-modules
+ 
++    def check_deprecated_attribute(self, node: nodes.Attribute) -> None:
++        """Avoid inference when the attribute tail cannot be configured."""
++        if (
++            type(self) is StdlibChecker
++            and type(self).deprecated_attributes
++            is _DEFAULT_DEPRECATED_ATTRIBUTES_METHOD
++            and "deprecated_attributes" not in self.__dict__
++            and isinstance(self._deprecated_attributes, _DeprecatedAttributeSet)
++            and not self._deprecated_attributes._dirty
++            and node.attrname
++            and "." not in node.attrname
++            and not (
++                _DEPRECATED_ATTRIBUTE_LENGTH_MASK
++                & (1 << (len(node.attrname) & 63))
++                and _DEPRECATED_ATTRIBUTE_FIRST_MASK
++                & (1 << (ord(node.attrname[0]) & 63))
++                and _DEPRECATED_ATTRIBUTE_LAST_MASK
++                & (1 << (ord(node.attrname[-1]) & 63))
++            )
++        ):
++            return
++        super().check_deprecated_attribute(node)
++
+     def _check_bad_thread_instantiation(self, node: nodes.Call) -> None:
+         func_kwargs = {key.arg for key in node.keywords}
+         if "target" in func_kwargs:
+@@ -1085,5 +1201,8 @@
+         return self._deprecated_attributes
+ 
+ 
++_DEFAULT_DEPRECATED_ATTRIBUTES_METHOD = StdlibChecker.deprecated_attributes
++
++
+ def register(linter: PyLinter) -> None:
+     linter.register_checker(StdlibChecker(linter))

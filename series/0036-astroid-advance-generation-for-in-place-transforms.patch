@@ -1,0 +1,111 @@
+Subject: [PATCH 36/58] astroid: advance structural generation for in-place transforms
+
+Mechanism: Advance the private structural generation when a transform callback returns None after mutating in place, without clearing the upstream inference cache.
+
+Necessary condition: a None-returning callback can change inputs to the two derived memos without passing through replacement invalidation; moving the private generation retires those facts.
+
+Measured effect: The failing/repaired witness changed a stale False answer to the fresh True answer. Counts were 80 in-place advances against 11,762 replacement advances on web; no speed gain is claimed.
+
+Assumptions and limits: callbacks that mutate the tree through paths which trigger neither transform branch nor manager clear remain outside this generation protocol.
+
+Contract: this patch claims only the necessary condition and assumptions
+above. Its measured effect is not additive unless the cited evidence says so.
+
+Evidence: /opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/T4/S023/M002/candidate-team/FACTORING-M002.md
+Evidence: /opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/T4/S023/M003/candidate-team/FACTORING-TABLE.md
+
+---
+diff -ruN --strip-trailing-cr a/astroid/astroid/context.py b/astroid/astroid/context.py
+--- a/astroid/astroid/context.py
++++ b/astroid/astroid/context.py
+@@ -37,6 +37,28 @@
+     return _STRUCTURE_GENERATION
+ 
+ 
++def _advance_structure_generation() -> None:
++    """Retire derived structural facts without touching the inference cache.
++
++    ``_transform`` advances the generation through ``_invalidate_cache`` only
++    when a callback returns a replacement.  A registered callback that mutates
++    a built tree in place and returns ``None`` -- ``register_module_extender``
++    rewrites ``Module.locals``, through which base ``Name``s resolve -- changes
++    the inputs of a derived fact without any counter moving.  Measured on this
++    corpus: 80 such invocations per werkzeug run, 73 per click run, 80 per web
++    run, 8-13 of them the module extender (jobs
++    1f166d7315ec4690ad3c7579c2fab1b7, 1e4269d4d0dd4dfa84a45a794d5c96e2,
++    852c5ed5184241f1b4c0d9bb9317c0df).
++
++    Upstream does not clear the inference cache at that site and this does not
++    start: only our own counter moves, which no caller can observe.  The
++    counter has exactly one consumer, ``ClassDef._is_exception_subclass``.
++    """
++    global _STRUCTURE_GENERATION
++
++    _STRUCTURE_GENERATION += 1
++
++
+ def _invalidate_cache() -> None:
+     global _STRUCTURE_GENERATION
+ 
+diff -ruN --strip-trailing-cr a/astroid/astroid/nodes/scoped_nodes/scoped_nodes.py b/astroid/astroid/nodes/scoped_nodes/scoped_nodes.py
+--- a/astroid/astroid/nodes/scoped_nodes/scoped_nodes.py
++++ b/astroid/astroid/nodes/scoped_nodes/scoped_nodes.py
+@@ -2397,9 +2397,21 @@
+         # ``mro()`` is recomputed from scratch on every call, and this method
+         # takes no arguments and no context: the only thing it extracts from the
+         # linearisation is one boolean, with a raised MroError meaning False.
+-        # That boolean is a pure function of the node for a stable base graph,
+-        # so it is kept; the returned Instance/ExceptionInstance is still
+-        # constructed fresh on every call, so object identity is unchanged.
++        # The returned Instance/ExceptionInstance is still constructed fresh on
++        # every call, so object identity is unchanged.
++        #
++        # The condition the memo needs, stated as what this tree actually
++        # enforces rather than as a general purity claim: between two reads at
++        # the same generation, the set of ClassDefs reachable through base
++        # inference from this node, and their ``name``s and ``qname()``s, is
++        # stable.  Transform replacements and manager cache clears advance the
++        # generation (``_invalidate_cache``) and so do in-place, None-returning
++        # callbacks (``_advance_structure_generation``).  What is *not* covered
++        # by a counter is re-parenting performed inside ``infer()`` itself: a
++        # brain that grafts a node after a qname has been read advances nothing.
++        # That residue is why the memo's soundness on a given corpus is
++        # empirical.  Audited by recomputing the fact on every hit: 0 of 2,305
++        # (werkzeug), 854 (click) and 2,078 (web) answers differed.
+         generation = _structure_generation()
+         cached = self._is_exception_subclass
+         if cached is not None and cached[0] == generation:
+diff -ruN --strip-trailing-cr a/astroid/astroid/transforms.py b/astroid/astroid/transforms.py
+--- a/astroid/astroid/transforms.py
++++ b/astroid/astroid/transforms.py
+@@ -15,7 +15,7 @@
+ from typing import TYPE_CHECKING, TypeVar, Union, cast, overload
+ 
+ from astroid import nodes
+-from astroid.context import _invalidate_cache
++from astroid.context import _advance_structure_generation, _invalidate_cache
+ from astroid.typing import SuccessfulInferenceResult, TransformFn
+ 
+ # Rare statement classes whose absence from a module is worth proving once at
+@@ -430,6 +430,11 @@
+                         _invalidate_cache()
+                         self._record_grafted_rare_nodes(node, ret)
+                         node = ret
++                    else:
++                        # An in-place mutating callback changes the inputs of
++                        # derived structural facts without replacing a node.
++                        # See ``_advance_structure_generation``.
++                        _advance_structure_generation()
+                     if ret.__class__ != cls:
+                         break
+                     if use_index and (
+@@ -454,6 +459,9 @@
+                     _invalidate_cache()
+                     self._record_grafted_rare_nodes(node, ret)
+                     node = ret
++                else:
++                    # See ``_advance_structure_generation``.
++                    _advance_structure_generation()
+                 if ret.__class__ != cls:
+                     # Can no longer apply the rest of the transforms.
+                     break

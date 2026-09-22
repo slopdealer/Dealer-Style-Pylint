@@ -1,0 +1,183 @@
+Subject: [PATCH 38/58] astroid: serve the context-free MRO memo inside recursion
+
+Mechanism: Move the generation-keyed MRO lookup into _compute_mro so recursive linearisations can reuse context-free results, while observing chain cuts.
+
+Necessary condition: a stored cut-free list can serve a caller only when its reached-class set is disjoint from the caller chain; copies preserve caller ownership.
+
+Measured effect: S023 removed 3,397 real linearisations on web (9,543 to 6,146). The in-situ toggle read +0.15% pooled median at 19/32 pairs, inside the control scale; zero audited inner-serve divergences were found.
+
+Assumptions and limits: context-carrying calls bypass; MroError is not cached; chain independence is observed with the cut counter rather than inferred from class shape.
+
+Contract: this patch claims only the necessary condition and assumptions
+above. Its measured effect is not additive unless the cited evidence says so.
+
+Evidence: /opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/T4/S023/M003/candidate-team/FACTORING-TABLE.md
+
+---
+diff -ruN --strip-trailing-cr a/astroid/astroid/nodes/scoped_nodes/scoped_nodes.py b/astroid/astroid/nodes/scoped_nodes/scoped_nodes.py
+--- a/astroid/astroid/nodes/scoped_nodes/scoped_nodes.py
++++ b/astroid/astroid/nodes/scoped_nodes/scoped_nodes.py
+@@ -93,6 +93,20 @@
+ _OBJECT_QNAME_NAMES = frozenset(("object", "builtins.object"))
+ _GENERIC_QNAME_NAMES = frozenset(("Generic", "typing.Generic"))
+ 
++# Counts the times a linearisation in progress consulted ``base_chain`` and
++# found a member -- that is, cut a cycle.  ``_compute_mro`` reads it before and
++# after a computation; an unchanged reading is an *observation* that nothing in
++# that subtree depended on the chain it was called with, which is what makes the
++# result reusable from another chain.  Never inferred from the shape of the
++# class; see ``ClassDef._compute_mro``.
++_MRO_CHAIN_CUTS = 0
++
++
++def _note_mro_chain_cut() -> None:
++    global _MRO_CHAIN_CUTS
++
++    _MRO_CHAIN_CUTS += 1
++
+ 
+ def _c3_merge(sequences, cls, context):
+     """Merges MROs in *sequences* to a single MRO using the C3 algorithm.
+@@ -2969,6 +2983,11 @@
+                 # Circular base due to name rebinding (e.g. pdb.Pdb = CustomPdb
+                 # where CustomPdb inherits from pdb.Pdb). Fall back to the
+                 # first non-circular inferred value from the base expression.
++                if baseobj is not self:
++                    # Reached only through ``baseobj in base_classes``: this
++                    # answer depended on the caller's chain.  ``baseobj is
++                    # self`` does not, so it is deliberately not counted.
++                    _note_mro_chain_cut()
+                 baseobj = self._resolve_circular_base(stmt, context)
+                 if baseobj is None:
+                     continue
+@@ -3009,13 +3028,45 @@
+         if self.name in _OBJECT_QNAME_NAMES and self.qname() == "builtins.object":
+             return [self]
+ 
++        # Only the context-free call is memoised. A supplied context carries a
++        # path, a boundnode, a callcontext and constraints, any of which the
++        # base inference below may read, so ``context is None`` is an exact
++        # necessary condition for two calls to be asking the same question --
++        # no structural guess about what the context contains, and a
++        # context-carrying caller on another corpus is simply not admitted.
++        memoisable = context is None
++        if memoisable:
++            generation = _structure_generation()
++            cached = self._mro_context_free
++            if cached is not None and cached[0] == generation:
++                cached_mro = cached[1]
++                # An entry is the linearisation this class has when nothing is
++                # already on the chain. Serving it to a caller that *is* on a
++                # chain is sound exactly when that chain could not have cut
++                # anything here, and for a cut-free entry the set of classes
++                # this subtree reached is the set in the stored list (C3 merge
++                # is a permutation of the union of its inputs, or it raises).
++                # So the disjointness test below is the condition itself, not a
++                # proxy for it.
++                if not base_chain or (cached[2] and base_chain.isdisjoint(cached_mro)):
++                    # Callers own the list they receive: ``typecheck`` slices
++                    # it, ``utils`` reverses it in place, and ``_c3_merge``
++                    # below does ``del seq[0]`` on the very lists it is handed.
++                    return cached_mro.copy()
++            cuts_before = _MRO_CHAIN_CUTS
++
+         inferred_bases = list(
+             self._inferred_bases(context=context, base_classes=base_chain)
+         )
+         bases_mro = []
+         base_chain |= {self}
+         for base in inferred_bases:
++            if base is self:
++                # Self-reference: independent of the caller's chain, so this
++                # skip is not a chain cut even though ``self`` is on the chain.
++                continue
+             if base in base_chain:
++                _note_mro_chain_cut()
+                 continue
+ 
+             mro = base._compute_mro(context=context, base_chain=base_chain)
+@@ -3024,24 +3075,45 @@
+         unmerged_mro: list[list[ClassDef]] = [[self], *bases_mro, inferred_bases]
+         unmerged_mro = clean_duplicates_mro(unmerged_mro, self, context)
+         clean_typing_generic_mro(unmerged_mro)
+-        return _c3_merge(unmerged_mro, self, context)
++        # An MroError is deliberately not memoised: it is rare, and a stored
++        # exception would change its identity and its traceback.
++        result = _c3_merge(unmerged_mro, self, context)
++        if memoisable:
++            self._mro_context_free = (
++                generation,
++                result,
++                _MRO_CHAIN_CUTS == cuts_before,
++            )
++            return result.copy()
++        return result
+ 
+-    _mro_context_free: tuple[int, list[ClassDef]] | None = None
+-    """The context-free C3 linearisation of this class, as ``(generation, mro)``.
++    _mro_context_free: tuple[int, list[ClassDef], bool] | None = None
++    """The context-free C3 linearisation of this class.
+ 
+-    Class attribute, so a class nobody linearises costs no instance storage and
+-    the read is an exact ``None`` test. Keyed by the same structural generation
+-    as ``_is_exception_subclass``, so a transform replacement, a manager cache
++    ``(generation, mro, chain_free)``. Class attribute, so a class nobody
++    linearises costs no instance storage and the read is an exact ``None``
++    test. Keyed by the same structural generation as
++    ``_is_exception_subclass``, so a transform replacement, a manager cache
+     clear and an in-place None-returning callback all invalidate it.
+ 
+     This is a strictly finer claim over exactly the dependency set that memo
+     already depends on -- ``_is_exception_subclass`` is a derived boolean *of
+     this same list* -- so it opens no new dependency. It does make a divergence
+-    visible that the boolean would have masked, which is why the audit below is
+-    the load-bearing evidence rather than the timing. The same residue applies
+-    as there: re-parenting performed inside ``infer()`` advances no counter, so
++    visible that the boolean would have masked, which is why the audit is the
++    load-bearing evidence rather than the timing. The same residue applies as
++    there: re-parenting performed inside ``infer()`` advances no counter, so
+     soundness on a given corpus is empirical, audited by recomputing the
+     linearisation on every hit and comparing it element-wise by identity.
++
++    ``chain_free`` is the third element and the only new premise carrier. It
++    records that the stored computation never cut a cycle against the chain it
++    ran on, so the stored list is also the set of classes that computation
++    reached. Entries are read by the recursion itself, not only by ``mro()``;
++    ``_compute_mro`` explains the admission test. S023 M003 measured 9,543
++    entries into ``_compute_mro`` on web, all context-free, of which 7,287 were
++    inner recursion invisible to a memo sited on ``mro()``; a class-keyed inner
++    memo would have served 4,837 of them, with 0 divergences over every repeat
++    audited element-wise by identity (job a1c93c950f494644a8bafabc8c0d25ee).
+     """
+ 
+     def mro(self, context: InferenceContext | None = None) -> list[ClassDef]:
+@@ -3052,26 +3124,9 @@
+         :raises DuplicateBasesError: Duplicate bases in the same class base
+         :raises InconsistentMroError: A class' MRO is inconsistent
+         """
+-        # Only the context-free call is memoised. A supplied context carries a
+-        # path, a boundnode, a callcontext and constraints, any of which the
+-        # base inference below may read, so ``context is None`` is an exact
+-        # necessary condition for two calls to be asking the same question --
+-        # no structural guess about what the context contains, and a
+-        # context-carrying caller on another corpus is simply not admitted.
+-        if context is not None:
+-            return self._compute_mro(context=context)
+-        generation = _structure_generation()
+-        cached = self._mro_context_free
+-        if cached is not None and cached[0] == generation:
+-            # Callers own the list they receive today: ``typecheck`` slices it
+-            # and ``utils`` reverses it in place. That promise must not narrow,
+-            # so the stored linearisation is never handed out directly.
+-            return cached[1].copy()
+-        # An MroError is deliberately not memoised: it is rare, and a stored
+-        # exception would change its identity and its traceback.
+-        mro = self._compute_mro(context=None)
+-        self._mro_context_free = (generation, mro)
+-        return mro.copy()
++        # The memo lives in ``_compute_mro`` so that the recursion reads it too;
++        # every list handed out from there is already freshly owned.
++        return self._compute_mro(context=context)
+ 
+     def bool_value(self, context: InferenceContext | None = None) -> Literal[True]:
+         """Determine the boolean value of this node.

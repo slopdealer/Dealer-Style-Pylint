@@ -1,0 +1,156 @@
+Subject: [PATCH 10/58] astroid: visit tuple children without a per-call closure cell
+
+Mechanism: Use a module-level lazy generator with captured verified native iteration
+operations; retain the original generic method when native admission fails.
+
+Necessary condition: native iter/next/StopIteration must implement the interpreter operations
+being replaced. Public tuple construction and each visitor lookup stay live;
+children must not be traversed eagerly or tuples reused.
+
+Measured effect: S022 M006 composite versus S021: +1.4067%, 6/6 wins, 90% interval
+[+1.266, +1.450], RSS saved 0.132%. M004 was +0.9719%; subtraction
+of these medians is not component attribution. Confirmation was pending
+in the supplied ledger.
+An empty-registry warmed traversal microbenchmark read +9.15%; that is not
+a whole-command estimate. Historical census: all observed tuples were pairs,
+roughly 5-10k per phase.
+
+Assumptions and limits: verified native iteration types and the retained recursion boundary.
+Custom public tuple factories and visitor mutation still use live lookups.
+
+Contract: this patch claims only the necessary condition and assumptions
+above. Its measured effect is not additive unless the cited evidence says so.
+
+Evidence: /opt/zkgolf/corpus/Leagues/scouts/S022-END/ASTRA-FINDINGS.md
+
+---
+diff -ruN --strip-trailing-cr a/astroid/astroid/transforms.py b/astroid/astroid/transforms.py
+--- a/astroid/astroid/transforms.py
++++ b/astroid/astroid/transforms.py
+@@ -4,9 +4,12 @@
+ 
+ from __future__ import annotations
+ 
++import builtins as _builtins
+ import functools
+ import sys
+ import warnings
++from builtins import iter as _tuple_iter
++from builtins import next as _tuple_next
+ from collections import defaultdict
+ from collections.abc import Callable
+ from typing import TYPE_CHECKING, TypeVar, Union, cast, overload
+@@ -34,6 +37,37 @@
+ )
+ 
+ 
++# The generator expression used interpreter iteration operations. Only capture
++# genuine native equivalents; pre-import builtin replacements use the original
++# generic method below. Public tuple construction and visitor lookup stay live.
++_tuple_type = ().__class__.__class__
++_tuple_builtin_function = [].append.__class__
++_tuple_stop = StopIteration
++_tuple_native_iteration = (
++    _tuple_type(_tuple_iter) is _tuple_builtin_function
++    and _tuple_iter.__name__ == "iter"
++    and _tuple_iter.__self__ is _builtins
++    and _tuple_type(_tuple_next) is _tuple_builtin_function
++    and _tuple_next.__name__ == "next"
++    and _tuple_next.__self__ is _builtins
++    and _tuple_type(_tuple_stop) is _tuple_type
++    and "__flags__" in _tuple_type.__dict__
++    and not (_tuple_stop.__flags__ & (1 << 9))
++    and _tuple_stop.__module__ == "builtins"
++    and _tuple_stop.__name__ == "StopIteration"
++)
++
++
++def _tuple_children(visitor, iterator, _next=_tuple_next, _stop=_tuple_stop):
++    """Visit lazily without a closure cell in every generic traversal call."""
++    while True:
++        try:
++            child = _next(iterator)
++        except _stop:
++            return
++        yield visitor._visit_generic(child)
++
++
+ def _is_module_function(function, module_name: str, function_name: str) -> bool:
+     """Require an allowlisted function to be the module's actual attribute."""
+     if not isinstance(module_name, str) or not isinstance(function_name, str):
+@@ -374,28 +408,53 @@
+     @overload
+     def _visit_generic(self, node: nodes.NodeNG) -> SuccessfulInferenceResult: ...
+ 
+-    def _visit_generic(self, node: _Vistables) -> _VisitReturns:
+-        if not node:
+-            return node
+-        if isinstance(node, list):
+-            return [self._visit_generic(child) for child in node]
+-        if isinstance(node, tuple):
+-            return tuple(self._visit_generic(child) for child in node)
+-        if isinstance(node, str):
+-            return node
+-
+-        try:
+-            return self._visit(node)
+-        except RecursionError:
+-            # Returning the node untransformed is better than giving up.
+-            warnings.warn(
+-                f"Astroid was unable to transform {node}.\n"
+-                "Some functionality will be missing unless the system recursion limit is lifted.\n"
+-                "From pylint, try: --init-hook='import sys; sys.setrecursionlimit(2000)' or higher.",
+-                UserWarning,
+-                stacklevel=0,
+-            )
+-            return node
++    if _tuple_native_iteration:
++        def _visit_generic(self, node: _Vistables) -> _VisitReturns:
++            if not node:
++                return node
++            if isinstance(node, list):
++                return [self._visit_generic(child) for child in node]
++            if isinstance(node, tuple):
++                return tuple(_tuple_children(self, _tuple_iter(node)))
++            if isinstance(node, str):
++                return node
++
++            try:
++                return self._visit(node)
++            except RecursionError:
++                # Returning the node untransformed is better than giving up.
++                warnings.warn(
++                    f"Astroid was unable to transform {node}.\n"
++                    "Some functionality will be missing unless the system recursion limit is lifted.\n"
++                    "From pylint, try: --init-hook='import sys; sys.setrecursionlimit(2000)' or higher.",
++                    UserWarning,
++                    stacklevel=0,
++                )
++                return node
++    else:
++        # Keep this in a separate code object: its generator captures self.
++        def _visit_generic(self, node: _Vistables) -> _VisitReturns:
++            if not node:
++                return node
++            if isinstance(node, list):
++                return [self._visit_generic(child) for child in node]
++            if isinstance(node, tuple):
++                return tuple(self._visit_generic(child) for child in node)
++            if isinstance(node, str):
++                return node
++
++            try:
++                return self._visit(node)
++            except RecursionError:
++                # Returning the node untransformed is better than giving up.
++                warnings.warn(
++                    f"Astroid was unable to transform {node}.\n"
++                    "Some functionality will be missing unless the system recursion limit is lifted.\n"
++                    "From pylint, try: --init-hook='import sys; sys.setrecursionlimit(2000)' or higher.",
++                    UserWarning,
++                    stacklevel=0,
++                )
++                return node
+ 
+     def register_transform(
+         self,

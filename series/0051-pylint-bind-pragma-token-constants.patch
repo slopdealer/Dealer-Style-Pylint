@@ -1,0 +1,56 @@
+Subject: [PATCH 51/58] pylint: bind pragma token constants once per pass
+
+Mechanism: Bind NL/NEWLINE, COMMENT and OPTION_PO.search before the pragma token loop while preserving every saw_newline update.
+
+Necessary condition: these module constants and bound search function cannot change within the synchronous loop, and every token follows the same branches in the same order.
+
+Measured effect: The transcribed real-token loop saved 33.59 ns/token; same-tree in-situ brackets totalled 17.47 ms over seven phases (3.21 ms on web).
+
+Assumptions and limits: module globals are assumed stable during one call; the fuller comment-first shortcut was deliberately not taken because pragma bookkeeping is observable.
+
+Contract: this patch claims only the necessary condition and assumptions
+above. Its measured effect is not additive unless the cited evidence says so.
+
+Evidence: /opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/T2/S024/M004/candidate-team/LEDGER.md
+
+---
+diff -ruN --strip-trailing-cr a/pylint/pylint/lint/message_state_handler.py b/pylint/pylint/lint/message_state_handler.py
+--- a/pylint/pylint/lint/message_state_handler.py
++++ b/pylint/pylint/lint/message_state_handler.py
+@@ -353,18 +353,33 @@
+         prev_line = None
+         saw_newline = True
+         seen_newline = True
++        # Bound once instead of per token. The loop below runs over every token of every
++        # module -- 110,596 tokens on the web phase, 54,304 on click (T2, S024/M004, jobs
++        # b4c1af8d15a743f6b43e84b0861aeeb1, 3936f12c57ae42c0b72ad98a3c272344) -- and each
++        # iteration otherwise reloads the `tokenize` global three times, takes three
++        # attributes off it and builds the `(NL, NEWLINE)` tuple afresh, none of which can
++        # change inside the loop. The bookkeeping itself is untouched: `saw_newline` is
++        # still maintained for every token, in the same order, because the backslash-
++        # continuation pragma below reads it and a comment-first rejection would lose it.
++        # Measured in situ, ABBA-paired within one job, hoisted minus reverted (T2,
++        # S024/M004, B17, job 0ed612d92c8f40d7b15e3b0fd4367d56): startup -0.02,
++        # werkzeug -3.05, jinja2 -2.63, click -1.84, web -3.21, rich -4.84,
++        # click-ext -1.88, seven-phase sum -17.5 ms.
++        nl_or_newline = (tokenize.NL, tokenize.NEWLINE)
++        comment_token = tokenize.COMMENT
++        option_search = OPTION_PO.search
+         for tok_type, content, start, _, _ in tokens:
+             if prev_line and prev_line != start[0]:
+                 saw_newline = seen_newline
+                 seen_newline = False
+ 
+             prev_line = start[0]
+-            if tok_type in (tokenize.NL, tokenize.NEWLINE):
++            if tok_type in nl_or_newline:
+                 seen_newline = True
+ 
+-            if tok_type != tokenize.COMMENT:
++            if tok_type != comment_token:
+                 continue
+-            match = OPTION_PO.search(content)
++            match = option_search(content)
+             if match is None:
+                 continue
+             try:  # pylint: disable = too-many-try-statements

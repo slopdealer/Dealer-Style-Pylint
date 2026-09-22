@@ -1,0 +1,118 @@
+Subject: [PATCH 13/58] astroid: avoid enumerate and list allocation for native single results
+
+Mechanism: Count inference results directly under native enumerate identity and
+retain the first value without a list; preserve custom enumerate/tuple paths.
+
+Necessary condition: the enumerate adapter must be the verified native immutable type;
+only exactly one result can be cached as a singleton without a list. Budget
+checks, yield suspension and nodes_inferred increments retain their order.
+
+Measured effect: S022 M004 composite versus S021: +0.9719%, 6/6 paired wins,
+90% interval [+0.855, +1.020]. This component has no isolated
+official estimate; the grouped result must not be added to other gains.
+
+Assumptions and limits: builtin admission is rechecked at live use sites; custom factories,
+inference exceptions, partial consumption and cache invalidation stay observable.
+
+Contract: this patch claims only the necessary condition and assumptions
+above. Its measured effect is not additive unless the cited evidence says so.
+
+Evidence: /opt/zkgolf/corpus/Leagues/scouts/S022-END/ASTRA-FINDINGS.md
+
+---
+diff -ruN --strip-trailing-cr a/astroid/astroid/nodes/node_ng.py b/astroid/astroid/nodes/node_ng.py
+--- a/astroid/astroid/nodes/node_ng.py
++++ b/astroid/astroid/nodes/node_ng.py
+@@ -50,6 +50,23 @@
+ # the shared class-level state.
+ _MANAGER = AstroidManager()
+ 
++# Exact builtin type even when the public tuple factory is customized.
++_RESULT_TUPLE = ().__class__
++_RESULT_TYPE = _RESULT_TUPLE.__class__
++
++# Only CPython's immutable builtin type qualifies. A factory replaced before
++# import (including an enumerate subclass) must keep the ordinary adapter path.
++# Other interpreters without this type flag conservatively use that path too.
++_RESULT_ENUMERATE = (
++    enumerate
++    if _RESULT_TYPE(enumerate) is _RESULT_TYPE
++    and "__flags__" in _RESULT_TYPE.__dict__
++    and not (enumerate.__flags__ & (1 << 9))
++    and enumerate.__module__ == "builtins"
++    and enumerate.__name__ == "enumerate"
++    else _RESULT_TYPE.__base__()
++)
++
+ 
+ # Types for 'NodeNG.nodes_of_class()'
+ _NodesT = TypeVar("_NodesT", bound="NodeNG")
+@@ -160,23 +177,52 @@
+             yield from context.inferred[key]
+             return
+ 
+-        results = []
+-
+-        # Limit inference amount to help with performance issues with
+-        # exponentially exploding possible results.
++        results = None
+         limit = _MANAGER.max_inferable_values
+-        for i, result in enumerate(self._infer(context=context)):
+-            if i >= limit or (context.nodes_inferred > context.max_inferred):
+-                results.append(util.Uninferable)
+-                yield util.Uninferable
+-                break
+-            results.append(result)
+-            yield result
+-            context.nodes_inferred += 1
+-
+-        # Cache generated results for subsequent inferences of the
+-        # same node using the same context
+-        context.inferred[key] = tuple(results)
++        # Check the live factory before evaluating the inference argument.
++        if enumerate is _RESULT_ENUMERATE:
++            i = 0
++            for result in self._infer(context=context):
++                if i >= limit or (context.nodes_inferred > context.max_inferred):
++                    if not i:
++                        results = util.Uninferable
++                    elif i == 1:
++                        results = [results, util.Uninferable]
++                    else:
++                        results.append(util.Uninferable)
++                    i += 1
++                    yield util.Uninferable
++                    break
++                if not i:
++                    results = result
++                elif i == 1:
++                    results = [results, result]
++                else:
++                    results.append(result)
++                i += 1
++                yield result
++                context.nodes_inferred += 1
++            if i == 1:
++                if tuple is _RESULT_TUPLE:
++                    context.inferred[key] = (results,)
++                else:
++                    results = [results]
++                    context.inferred[key] = tuple(results)
++            else:
++                if not i:
++                    results = []
++                context.inferred[key] = tuple(results)
++        else:
++            results = []
++            for i, result in enumerate(self._infer(context=context)):
++                if i >= limit or (context.nodes_inferred > context.max_inferred):
++                    results.append(util.Uninferable)
++                    yield util.Uninferable
++                    break
++                results.append(result)
++                yield result
++                context.nodes_inferred += 1
++            context.inferred[key] = tuple(results)
+         return
+ 
+     def repr_name(self) -> str:

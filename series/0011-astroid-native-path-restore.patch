@@ -1,0 +1,205 @@
+Subject: [PATCH 11/58] astroid: specialize native ancestor path restoration
+
+Mechanism: Replace the contextmanager generator only for the exact native context
+and its native bound restore_path method, keeping custom methods public.
+
+Necessary condition: both the context type and bound method identity must match the native
+implementation; only then does the private object stand for that protocol.
+
+Measured effect: S022 M006 composite versus S021: +1.4067%, 6/6 wins, 90% interval
+[+1.266, +1.450], RSS saved 0.132%. M004 was +0.9719%; subtraction
+of these medians is not component attribution. Confirmation was pending
+in the supplied ledger.
+No isolated official restoration estimate. Earlier web census counted
+166k ancestor starts and 183,624 context clones; those are distinct counts
+and neither equals the number of restoration objects.
+
+Assumptions and limits: BASE exception/traceback and lifetime handling is preserved. Public
+custom restoration and subclasses fall back. Exhaustive recursion-boundary
+equivalence across Python versions is not established by corpus parity.
+
+Contract: this patch claims only the necessary condition and assumptions
+above. Its measured effect is not additive unless the cited evidence says so.
+
+Evidence: /opt/zkgolf/corpus/Leagues/scouts/S022-END/ASTRA-FINDINGS.md
+
+---
+diff -ruN --strip-trailing-cr a/astroid/astroid/context.py b/astroid/astroid/context.py
+--- a/astroid/astroid/context.py
++++ b/astroid/astroid/context.py
+@@ -171,6 +171,73 @@
+         return "{}({})".format(type(self).__name__, ",\n    ".join(state))
+ 
+ 
++# Identity anchors keep customized restoration methods on the public path.
++_restore_path_native = InferenceContext.restore_path
++_restore_context_type = InferenceContext
++
++
++def _snapshot_path(context: InferenceContext):
++    return set(context.path)
++
++
++def _finish_path_restore(manager, exception):
++    # Keep the original generator's snapshot ownership in a failing traceback.
++    context = manager.context
++    path = manager.path
++    if exception is not None:
++        raise exception
++    context.path = path
++
++
++def _prepare_path_restore(manager, context):
++    manager.context = context
++
++
++class _PathRestore:
++    __slots__ = ("context", "path")
++
++    def __init__(self, context):
++        _prepare_path_restore(self, context)
++
++    def __enter__(self):
++        self.path = _snapshot_path(self.context)
++
++    def __exit__(self, exc_type, exc, traceback):
++        # Release at this depth, including when the resume helper cannot enter.
++        try:
++            if exc_type is None:
++                _finish_path_restore(self, None)
++            else:
++                try:
++                    _finish_path_restore(self, exc)
++                except StopIteration as error:
++                    # PEP 479 wraps a thrown StopIteration at the generator
++                    # boundary, outside the frame owning the saved path.
++                    try:
++                        raise RuntimeError("generator raised StopIteration") from error
++                    except RuntimeError:
++                        self.path = self.context = None
++                        exc.__traceback__ = traceback
++                        return False
++                except BaseException as error:
++                    if error is not exc:
++                        raise
++                    # Only the failing helper frame now owns the snapshot.
++                    # A successful traceback write releases it in this handler;
++                    # a rejected write keeps it owned by the propagated error.
++                    self.path = self.context = None
++                    error.__traceback__ = traceback
++                    return False
++        finally:
++            del self.path
++            del self.context
++        return False
++
++
++def _make_path_restore(context):
++    return _PathRestore(context)
++
++
+ class CallContext:
+     """Holds information for a call site."""
+ 
+diff -ruN --strip-trailing-cr a/astroid/astroid/nodes/scoped_nodes/scoped_nodes.py b/astroid/astroid/nodes/scoped_nodes/scoped_nodes.py
+--- a/astroid/astroid/nodes/scoped_nodes/scoped_nodes.py
++++ b/astroid/astroid/nodes/scoped_nodes/scoped_nodes.py
+@@ -16,12 +16,16 @@
+ import sys
+ from collections.abc import Generator, Iterable, Iterator, Sequence
+ from functools import cached_property, lru_cache
++from types import MethodType as _restore_method_type
+ from typing import TYPE_CHECKING, ClassVar, Literal, NoReturn
+ 
+ from astroid import bases, protocols, util
+ from astroid.context import (
+     CallContext,
+     InferenceContext,
++    _make_path_restore,
++    _restore_context_type,
++    _restore_path_native,
+     bind_context_to_node,
+     copy_context,
+ )
+@@ -62,6 +66,9 @@
+     from astroid.nodes._base_nodes import LookupMixIn
+ 
+ 
++_restore_type = ().__class__.__class__
++
++
+ ITER_METHODS = ("__iter__", "__getitem__")
+ EXCEPTION_BASE_CLASSES = frozenset({"Exception", "BaseException"})
+ BUILTIN_DESCRIPTORS = frozenset(
+@@ -2196,31 +2203,47 @@
+             return
+ 
+         for stmt in self.bases:
+-            with context.restore_path():
+-                try:
+-                    for baseobj in stmt.infer(context):
+-                        if not isinstance(baseobj, ClassDef):
+-                            if isinstance(baseobj, bases.Instance):
+-                                baseobj = baseobj._proxied
+-                            else:
+-                                continue
+-                        if not baseobj.hide:
+-                            if baseobj in yielded:
+-                                continue
+-                            yielded.add(baseobj)
+-                            yield baseobj
+-                        if not recurs:
+-                            continue
+-                        for grandpa in baseobj.ancestors(recurs=True, context=context):
+-                            if grandpa is self:
+-                                # This class is the ancestor of itself.
+-                                break
+-                            if grandpa in yielded:
++            restore = context.restore_path
++            try:
++                if (
++                    _restore_type(context) is _restore_context_type
++                    and _restore_type(restore) is _restore_method_type
++                    and restore.__func__ is _restore_path_native
++                    and restore.__self__ is context
++                ):
++                    manager = _make_path_restore(context)
++                else:
++                    manager = restore()
++            finally:
++                del restore
++            try:
++                with manager:
++                    try:
++                        for baseobj in stmt.infer(context):
++                            if not isinstance(baseobj, ClassDef):
++                                if isinstance(baseobj, bases.Instance):
++                                    baseobj = baseobj._proxied
++                                else:
++                                    continue
++                            if not baseobj.hide:
++                                if baseobj in yielded:
++                                    continue
++                                yielded.add(baseobj)
++                                yield baseobj
++                            if not recurs:
+                                 continue
+-                            yielded.add(grandpa)
+-                            yield grandpa
+-                except InferenceError:
+-                    continue
++                            for grandpa in baseobj.ancestors(recurs=True, context=context):
++                                if grandpa is self:
++                                    # This class is the ancestor of itself.
++                                    break
++                                if grandpa in yielded:
++                                    continue
++                                yielded.add(grandpa)
++                                yield grandpa
++                    except InferenceError:
++                        continue
++            finally:
++                del manager
+ 
+     def local_attr_ancestors(self, name, context: InferenceContext | None = None):
+         """Iterate over the parents that define the given name.

@@ -1,0 +1,105 @@
+Subject: [PATCH 44/58] pylint: skip encoding work when empty decode proves it unobservable
+
+Mechanism: For the exact EncodingChecker, resolve the codec once and remember when a module’s encoding work cannot produce an observable effect.
+
+Necessary condition: the original loop can report or raise only after codec lookup succeeds; when the exact checker’s prior per-module answer proves no work, repeating it is unnecessary.
+
+Measured effect: Part of S024 M001’s +0.4588% (6/6) composite; the review names this empty-decode codec guard but provides no isolated whole-command estimate.
+
+Assumptions and limits: checker subclasses, unknown codecs, concurrent file replacement and unlinked-file shapes retain the reference path or the already-documented command snapshot semantics.
+
+Contract: this patch claims only the necessary condition and assumptions
+above. Its measured effect is not additive unless the cited evidence says so.
+
+Evidence: /opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/T2/S024/M002/candidate-team/LEDGER.md
+
+---
+diff -ruN --strip-trailing-cr a/pylint/pylint/checkers/misc.py b/pylint/pylint/checkers/misc.py
+--- a/pylint/pylint/checkers/misc.py
++++ b/pylint/pylint/checkers/misc.py
+@@ -8,6 +8,7 @@
+ 
+ import re
+ import tokenize
++from functools import lru_cache
+ from typing import TYPE_CHECKING
+ 
+ from astroid import nodes
+@@ -19,6 +20,39 @@
+     from pylint.lint import PyLinter
+ 
+ 
++@lru_cache(maxsize=None)
++def _codec_resolves(encoding: str) -> bool:
++    """Whether ``bytes.decode(encoding)`` can get past the codec lookup at all.
++
++    ``bytes.decode`` resolves ``encoding`` in the codec registry before it
++    inspects a single byte, so the answer is a property of the *name* and not
++    of any line.  A name that resolves here resolves for every line of the
++    file; a name that does not -- an unknown codec, or a bytes-to-bytes codec
++    such as ``base64_codec`` or ``rot13``, which the registry reports as "not a
++    text encoding" -- raises ``LookupError`` for every line of the file.
++
++    The probe is ``b"# "`` and not ``b""``: CPython short-circuits the empty
++    bytes object to ``""`` without consulting the registry, so an empty probe
++    answers ``True`` for exactly the codecs whose modules this checker exists
++    to report.  (Witness ``M1/empty-probe-is-blind``.)
++
++    Anything other than ``LookupError`` -- including a ``UnicodeDecodeError``
++    from a codec that cannot decode two ASCII bytes, and anything a custom
++    registered codec chooses to raise -- answers ``False``, i.e. run the stock
++    loop and let it behave exactly as upstream.  Caching is sound in one
++    direction only and that is the direction used: codecs can be registered
++    during a run but never unregistered, so a ``True`` stays true, and a
++    cached ``False`` only ever costs the stock loop.
++    """
++    try:
++        b"# ".decode(encoding)
++    except LookupError:
++        return False
++    except Exception:  # pylint: disable=broad-exception-caught
++        return False
++    return True
++
++
+ class ByIdManagedMessagesChecker(BaseRawFileChecker):
+     """Checks for messages that are enabled or disabled by id instead of symbol."""
+ 
+@@ -143,6 +177,37 @@
+         """Inspect the source file to find encoding problem."""
+         encoding = node.file_encoding if node.file_encoding else "ascii"
+ 
++        # M1.  This fast path is taken only when P: the checker is exactly
++        # ``EncodingChecker`` and ``encoding`` resolves in the codec registry.
++        # P is a necessary condition for the loop below to produce any
++        # observable effect.  Argument: every caller discards what
++        # ``_check_encoding`` returns, so its only observable effect is the
++        # ``add_message`` in its ``LookupError`` branch; ``LookupError`` comes
++        # from resolving ``encoding``, which ``_codec_resolves`` has just
++        # decided for every line at once; its ``UnicodeDecodeError`` branch is
++        # a bare ``pass``.  With P the loop can only burn one open, N reads and
++        # N discarded decodes.
++        #
++        # Who can violate P, and what happens: a subclass that overrides
++        # ``_check_encoding`` or ``process_module`` -- excluded by the exact
++        # type test, it gets the stock loop.  A custom codec registered under a
++        # resolvable name that raises ``LookupError`` from its *decode* rather
++        # than from lookup -- it would lose a ``syntax-error`` message here;
++        # note that such a codec also makes astroid's own build of the module
++        # fail, so no ``Module`` reaches this checker (witness
++        # ``M1/astroid-refuses-bad-codec``).
++        #
++        # What this path also stops observing, stated rather than argued away:
++        # the ``node.stream()`` open itself.  A run where the file becomes
++        # unreadable, or ``stream()`` returns ``None``, between astroid's build
++        # and this checker would raise here in stock and not here now --
++        # although ``UnicodeChecker`` opens the same file in the same run under
++        # any configuration that leaves it enabled.  If a reviewer names an
++        # observer of that open, the revert is M1-B: keep the ``with`` and the
++        # ``enumerate``, drop only the ``_check_encoding`` call.
++        if type(self) is EncodingChecker and _codec_resolves(encoding):
++            return
++
+         with node.stream() as stream:
+             for lineno, line in enumerate(stream):
+                 self._check_encoding(lineno + 1, line, encoding)

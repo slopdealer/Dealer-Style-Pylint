@@ -1,0 +1,28 @@
+== CPython 3.11
+  startup    EQUAL  stock rc=16 n=42 4.0s | tree rc=16 n=42 2.4s 
+  werkzeug   EQUAL  stock rc=30 n=816 11.1s | tree rc=30 n=816 7.8s 
+  jinja2     EQUAL  stock rc=30 n=633 7.6s | tree rc=30 n=633 4.9s 
+  click      EQUAL  stock rc=30 n=479 6.1s | tree rc=30 n=479 4.0s 
+  web        EQUAL  stock rc=30 n=1051 14.0s | tree rc=30 n=1051 9.9s 
+  rich       EQUAL  stock rc=30 n=1457 11.2s | tree rc=30 n=1457 7.9s 
+  click-ext  EQUAL  stock rc=30 n=829 6.3s | tree rc=30 n=829 4.3s 
+  lifecycle: {"runtime_default": [true, 10], "wp10": null, "lifecycle": {"python_m_pylint": {"rc": 0, "finalizer_events": [], "stderr_tail": []}, "run_pylint_console_function": {"rc": 0, "finalizer_events": [], "stderr_tail": ["Traceback (most recent call last):", "  File \"/tmp/pylint-release-rc/lifecycle-s2h3x0ve/finalizer_plugin.py\", line 7, in __del__", "NameError: name 'open' is not defined"]}, "raw_exec_owner": {"rc": 7, "finalizer_events": [], "stderr_tail": []}}, "outputs": {"module_output": {"rc": 16, "file_bytes": 865, "file_matches_stdout": true}, "console_function_output": {"rc": 16, "file_bytes": 865, "file_matches_stdout": true}}, "lifecycle_optout": {"python_m_pylint": {"rc": 0, "finalizer_events": [], "stderr_tail": ["Traceback (most recent call last):", "  File \"/tmp/pylint-release-rc/lifecycle-uwmt4ilx/finalizer_plugin.py\", line 7, in __del__", "NameError: name 'open' is not defi
+== CPython 3.12
+  startup    EQUAL  stock rc=16 n=42 3.5s | tree rc=16 n=42 1.9s 
+  werkzeug   EQUAL  stock rc=30 n=816 10.4s | tree rc=30 n=816 7.1s 
+  jinja2     EQUAL  stock rc=30 n=633 6.9s | tree rc=30 n=633 4.6s 
+  click      EQUAL  stock rc=30 n=479 5.8s | tree rc=30 n=479 3.5s 
+  web        EQUAL  stock rc=30 n=1050 13.0s | tree rc=30 n=1050 8.9s 
+  rich       EQUAL  stock rc=30 n=1457 10.7s | tree rc=30 n=1457 7.3s 
+  click-ext  EQUAL  stock rc=30 n=828 5.9s | tree rc=30 n=828 3.9s 
+  lifecycle: {"runtime_default": [true, 10], "wp10": null, "lifecycle": {"python_m_pylint": {"rc": 0, "finalizer_events": [], "stderr_tail": []}, "run_pylint_console_function": {"rc": 0, "finalizer_events": [], "stderr_tail": ["Traceback (most recent call last):", "  File \"/tmp/pylint-release-rc/lifecycle-a3o0hlo_/finalizer_plugin.py\", line 7, in __del__", "NameError: name 'open' is not defined"]}, "raw_exec_owner": {"rc": 7, "finalizer_events": [], "stderr_tail": []}}, "outputs": {"module_output": {"rc": 16, "file_bytes": 865, "file_matches_stdout": true}, "console_function_output": {"rc": 16, "file_bytes": 865, "file_matches_stdout": true}}, "lifecycle_optout": {"python_m_pylint": {"rc": 0, "finalizer_events": [], "stderr_tail": ["Traceback (most recent call last):", "  File \"/tmp/pylint-release-rc/lifecycle-pxhgbl56/finalizer_plugin.py\", line 7, in __del__", "NameError: name 'open' is not defi
+== CPython 3.13
+  startup    EQUAL  stock rc=16 n=42 3.1s | tree rc=16 n=42 1.4s 
+  werkzeug   EQUAL  stock rc=30 n=818 9.4s | tree rc=30 n=818 6.1s 
+  jinja2     EQUAL  stock rc=30 n=633 6.5s | tree rc=30 n=633 4.1s 
+  click      EQUAL  stock rc=30 n=484 5.1s | tree rc=30 n=484 3.1s 
+  web        EQUAL  stock rc=30 n=1068 12.1s | tree rc=30 n=1068 7.8s 
+  rich       EQUAL  stock rc=30 n=1457 10.0s | tree rc=30 n=1457 6.6s 
+  click-ext  EQUAL  stock rc=30 n=833 5.3s | tree rc=30 n=833 3.2s 
+  lifecycle: {"runtime_default": [true, 10], "wp10": null, "lifecycle": {"python_m_pylint": {"rc": 0, "finalizer_events": [], "stderr_tail": []}, "run_pylint_console_function": {"rc": 0, "finalizer_events": [], "stderr_tail": ["Traceback (most recent call last):", "  File \"/tmp/pylint-release-rc/lifecycle-xmcquch8/finalizer_plugin.py\", line 7, in __del__", "NameError: name 'open' is not defined"]}, "raw_exec_owner": {"rc": 7, "finalizer_events": [], "stderr_tail": []}}, "outputs": {"module_output": {"rc": 16, "file_bytes": 865, "file_matches_stdout": true}, "console_function_output": {"rc": 16, "file_bytes": 865, "file_matches_stdout": true}}, "lifecycle_optout": {"python_m_pylint": {"rc": 0, "finalizer_events": [], "stderr_tail": ["Traceback (most recent call last):", "  File \"/tmp/pylint-release-rc/lifecycle-ejigpwlt/finalizer_plugin.py\", line 7, in __del__", "NameError: name 'open' is not defi
+PARITY PASS

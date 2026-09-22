@@ -1,0 +1,254 @@
+Subject: [PATCH 55/58] pylint: memoize names parsed from string annotations
+
+Mechanism: Cache only ordered name strings from a string annotation, stamped by transform registry identity, registration generation and relevant bucket identity/version/provenance.
+
+Necessary condition: a cached parse is reusable only while the callbacks which could transform its nodes are the exact built-in callbacks in the same registry state; every ambiguity reparses.
+
+Measured effect: S025’s +2.8429% at 42/42 includes L3 but is not isolated. Witnesses observed one parse for ordinary reuse and reparsing on unrelated registration, bucket replacement and plain-list/plugin callback shapes.
+
+Assumptions and limits: values are strings, never shared nodes; memo resets per checker run, and unreadable or non-built-in transform provenance declines.
+
+Contract: this patch claims only the necessary condition and assumptions
+above. Its measured effect is not additive unless the cited evidence says so.
+
+Evidence: /opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/TA/S025/M001/experiments-B02/INTEGRATION-LEDGER.md
+
+---
+diff -ruN --strip-trailing-cr a/astroid/astroid/transforms.py b/astroid/astroid/transforms.py
+--- a/astroid/astroid/transforms.py
++++ b/astroid/astroid/transforms.py
+@@ -33,6 +33,17 @@
+ # Resolved on first use for the same reason as ``_RARE_NODE_CLASSES``.
+ _STATEMENT_FREE_REPLACEMENTS: frozenset[type[nodes.NodeNG]] | None = None
+ 
++
++# Registrations may change an annotation parse even when the transformed class
++# was absent from the previous parsed result. Per-bucket versions cover direct
++# mutations; this generation is the coarse public-registration backstop.
++_REGISTRATION_GENERATION = 0
++
++
++def registration_generation() -> int:
++    """Return the generation of public transform registrations."""
++    return _REGISTRATION_GENERATION
++
+ if TYPE_CHECKING:
+     _SuccessfulInferenceResultT = TypeVar(
+         "_SuccessfulInferenceResultT", bound=SuccessfulInferenceResult
+@@ -560,6 +571,8 @@
+         substitute the original node in the tree.
+         """
+         self.transforms[node_class].append((transform, predicate))  # type: ignore[index, arg-type]
++        global _REGISTRATION_GENERATION
++        _REGISTRATION_GENERATION += 1
+         if node_class.__name__ == "Call" and getattr(
+             node_class, "__module__", ""
+         ).startswith("astroid.nodes"):
+@@ -574,6 +587,8 @@
+     ) -> None:
+         """Unregister the given transform."""
+         self.transforms[node_class].remove((transform, predicate))  # type: ignore[index, arg-type]
++        global _REGISTRATION_GENERATION
++        _REGISTRATION_GENERATION += 1
+         if node_class is self._call_node_class:
+             self._clear_call_dispatch()
+ 
+diff -ruN --strip-trailing-cr a/pylint/pylint/checkers/variables.py b/pylint/pylint/checkers/variables.py
+--- a/pylint/pylint/checkers/variables.py
++++ b/pylint/pylint/checkers/variables.py
+@@ -7,6 +7,7 @@
+ from __future__ import annotations
+ 
+ import copy
++import functools
+ import itertools
+ import math
+ import os
+@@ -20,6 +21,8 @@
+ import astroid.exceptions
+ import astroid.modutils
+ from astroid import bases, extract_node, nodes, objects, util
++from astroid.manager import AstroidManager
++from astroid.transforms import registration_generation
+ 
+ from pylint.checkers import BaseChecker, utils
+ from pylint.checkers.utils import (
+@@ -1280,6 +1283,87 @@
+         return uncertain_nodes
+ 
+ 
++def _annotation_transform_registry():
++    """Return the transform registry which gives annotation parses meaning."""
++    return AstroidManager.brain["_transform"].transforms
++
++
++def _annotation_callback_is_builtin(callback: object) -> bool:
++    """Whether a callback has Astroid's fixed, shipped ownership.
++
++    An extension callback can alter a closure without changing its registry
++    bucket. Such a callback must make the annotation memo decline to store.
++    Astroid's shipped partial predicates are safe after unwrapping.
++    """
++    while isinstance(callback, functools.partial):
++        callback = callback.func
++    module = getattr(callback, "__module__", "")
++    return isinstance(module, str) and module.startswith("astroid.")
++
++
++def _annotation_bucket_stamp(registry, classes: tuple[type, ...]):
++    """Capture relevant transform state without creating registry buckets."""
++    stamp = []
++    for node_class in classes:
++        bucket = registry.get(node_class)
++        if bucket is None:
++            stamp.append(None)
++            continue
++        version = getattr(bucket, "_version", None)
++        if version is None:
++            # A plain list is a supported registry value but has no observable
++            # mutation history, so it is deliberately not memoized.
++            return None
++        stamp.append((bucket, version))
++    return registration_generation(), tuple(stamp)
++
++
++def _annotation_transforms_are_builtin(registry, classes: tuple[type, ...]) -> bool:
++    """Reject a memo when a relevant extension can change closure state."""
++    for node_class in classes:
++        bucket = registry.get(node_class)
++        if bucket is None:
++            continue
++        if getattr(bucket, "_version", None) is None:
++            return False
++        for transform, predicate in bucket:
++            if not _annotation_callback_is_builtin(transform):
++                return False
++            if predicate is not None and not _annotation_callback_is_builtin(predicate):
++                return False
++    return True
++
++
++def _annotation_stamp_matches(previous, current) -> bool:
++    """Compare registry buckets by identity, not list contents."""
++    if previous is None or current is None or previous[0] != current[0]:
++        return False
++    previous_buckets, current_buckets = previous[1], current[1]
++    if len(previous_buckets) != len(current_buckets):
++        return False
++    for old, new in zip(previous_buckets, current_buckets):
++        if old is None or new is None:
++            if old is not new:
++                return False
++        elif old[0] is not new[0] or old[1] != new[1]:
++            return False
++    return True
++
++
++def _annotation_node_classes(root: nodes.NodeNG) -> tuple[type, ...]:
++    """Return exact node classes in one parsed annotation tree."""
++    classes: dict[type, None] = {}
++    pending = [root]
++    while pending:
++        node = pending.pop()
++        classes[type(node)] = None
++        pending.extend(node.get_children())
++    return tuple(classes)
++
++
++_ANNOTATION_MEMO_ENTRY_LIMIT = 10_000
++
++
+ # pylint: disable=too-many-public-methods
+ class VariablesChecker(BaseChecker):
+     """BaseChecker for variables.
+@@ -1395,10 +1479,16 @@
+             str, list[nodes.LocalsDictNodeNG]
+         ] = {}
+         self._postponed_evaluation_enabled = False
++        # Values are names only, never parsed nodes. The registry stamp makes a
++        # hit valid only for the transform state that produced those names.
++        self._annotation_names_memo: dict[
++            str, tuple[tuple[str, ...], object, tuple[type, ...], object]
++        ] = {}
+ 
+     def open(self) -> None:
+         py_version = self.linter.config.py_version
+         self._py314_plus = py_version >= (3, 14)
++        self._annotation_names_memo = {}
+ 
+     @utils.only_required_for_messages(
+         "unbalanced-dict-unpacking",
+@@ -3113,6 +3203,56 @@
+             annotation.name for annotation in type_annotation.nodes_of_class(nodes.Name)
+         )
+ 
++    def _store_annotation_names_for(self, source: str) -> None:
++        """Append names from a string annotation, reusing only a valid parse.
++
++        The cached value is a tuple of strings, not the parsed tree. A hit is
++        invalidated by a registry replacement, by a relevant bucket mutation,
++        or by any public transform registration during the checker run. An
++        extension-owned callback declines caching because its closure may
++        change without a registry mutation.
++        """
++        registry = _annotation_transform_registry()
++        hit = self._annotation_names_memo.get(source)
++        if hit is not None:
++            names, recorded_registry, classes, recorded_stamp = hit
++            if (
++                recorded_registry is registry
++                and _annotation_stamp_matches(
++                    recorded_stamp, _annotation_bucket_stamp(registry, classes)
++                )
++            ):
++                self._type_annotation_names.extend(names)
++                return
++
++        start = len(self._type_annotation_names)
++        try:
++            annotation = extract_node(source)
++            self._store_type_annotation_node(annotation)
++        except (ValueError, astroid.AstroidSyntaxError):
++            return
++
++        if type(annotation) is list:
++            # The incumbent contributes no names for this shape and there is no
++            # unique root whose transform history can be recorded.
++            return
++        classes = _annotation_node_classes(annotation.root())
++        stamp = _annotation_bucket_stamp(registry, classes)
++        if (
++            stamp is not None
++            and _annotation_transforms_are_builtin(registry, classes)
++            and (
++                source in self._annotation_names_memo
++                or len(self._annotation_names_memo) < _ANNOTATION_MEMO_ENTRY_LIMIT
++            )
++        ):
++            self._annotation_names_memo[source] = (
++                tuple(self._type_annotation_names[start:]),
++                registry,
++                classes,
++                stamp,
++            )
++
+     def _store_type_annotation_names(
+         self,
+         node: nodes.For | nodes.Assign | nodes.With,
+@@ -3601,15 +3741,7 @@
+             ):
+                 return
+ 
+-        try:
+-            annotation = extract_node(node.value)
+-            self._store_type_annotation_node(annotation)
+-        except ValueError:
+-            # e.g. node.value is white space
+-            pass
+-        except astroid.AstroidSyntaxError:
+-            # e.g. "?" or ":" in typing.Literal["?", ":"]
+-            pass
++        self._store_annotation_names_for(node.value)
+ 
+ 
+ def register(linter: PyLinter) -> None:

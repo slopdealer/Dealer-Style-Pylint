@@ -1,0 +1,12 @@
+rounds 3 first arm = rc2 (positive = arm SLOWER than first? no: vs_first = 100*(1 - arm/first): positive = arm FASTER than first)
+rc2            summed median   14.872 s   vs first  +0.000%  wins 0/3   peak HWM 249304 KiB
+vB             summed median   14.892 s   vs first  -0.133%  wins 1/3   peak HWM 254028 KiB
+vtrans         summed median   14.789 s   vs first  +0.557%  wins 3/3   peak HWM 249976 KiB
+rc2gc50        summed median   14.807 s   vs first  +0.435%  wins 3/3   peak HWM 230008 KiB
+s025           summed median   13.936 s   vs first  +6.318%  wins 3/3   peak HWM 220060 KiB
+   rc2 {'werkzeug': 0.0, 'web': 0.0, 'rich': 0.0}
+   vB {'werkzeug': 0.253, 'web': -0.25, 'rich': 0.427}
+   vtrans {'werkzeug': 0.135, 'web': 0.464, 'rich': 0.918}
+   rc2gc50 {'werkzeug': 0.676, 'web': 0.374, 'rich': 0.288}
+   s025 {'werkzeug': 5.732, 'web': 6.26, 'rich': 6.696}
+done

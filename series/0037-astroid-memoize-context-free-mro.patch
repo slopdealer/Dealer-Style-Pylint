@@ -1,0 +1,73 @@
+Subject: [PATCH 37/58] astroid: memoize context-free ClassDef linearisation
+
+Mechanism: Cache context-free C3 MRO lists by structural generation, copy on hit and miss, bypass every supplied context, and never cache MroError.
+
+Necessary condition: only context=None asks the same question independent of path, boundnode, callcontext and constraints; the generation covers the same tree dependency set as the exception memo.
+
+Measured effect: The same-tree web toggle read mean +1.41%, 10/12 wins, 95% CI [+0.60,+2.22], with 18,680 audited hits and zero divergences across all phases/extensions. Retained state was about 164 KiB on web.
+
+Assumptions and limits: callers continue to own fresh lists; context-carrying calls and MroError use stock paths. Re-parenting inside infer without a generation event is the stated residual.
+
+Contract: this patch claims only the necessary condition and assumptions
+above. Its measured effect is not additive unless the cited evidence says so.
+
+Evidence: /opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/T4/S023/M002/candidate-team/FACTORING-M002.md
+Evidence: /opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/T4/S023/M003/candidate-team/FACTORING-TABLE.md
+
+---
+diff -ruN --strip-trailing-cr a/astroid/astroid/nodes/scoped_nodes/scoped_nodes.py b/astroid/astroid/nodes/scoped_nodes/scoped_nodes.py
+--- a/astroid/astroid/nodes/scoped_nodes/scoped_nodes.py
++++ b/astroid/astroid/nodes/scoped_nodes/scoped_nodes.py
+@@ -3026,6 +3026,24 @@
+         clean_typing_generic_mro(unmerged_mro)
+         return _c3_merge(unmerged_mro, self, context)
+ 
++    _mro_context_free: tuple[int, list[ClassDef]] | None = None
++    """The context-free C3 linearisation of this class, as ``(generation, mro)``.
++
++    Class attribute, so a class nobody linearises costs no instance storage and
++    the read is an exact ``None`` test. Keyed by the same structural generation
++    as ``_is_exception_subclass``, so a transform replacement, a manager cache
++    clear and an in-place None-returning callback all invalidate it.
++
++    This is a strictly finer claim over exactly the dependency set that memo
++    already depends on -- ``_is_exception_subclass`` is a derived boolean *of
++    this same list* -- so it opens no new dependency. It does make a divergence
++    visible that the boolean would have masked, which is why the audit below is
++    the load-bearing evidence rather than the timing. The same residue applies
++    as there: re-parenting performed inside ``infer()`` advances no counter, so
++    soundness on a given corpus is empirical, audited by recomputing the
++    linearisation on every hit and comparing it element-wise by identity.
++    """
++
+     def mro(self, context: InferenceContext | None = None) -> list[ClassDef]:
+         """Get the method resolution order, using C3 linearization.
+ 
+@@ -3034,7 +3052,26 @@
+         :raises DuplicateBasesError: Duplicate bases in the same class base
+         :raises InconsistentMroError: A class' MRO is inconsistent
+         """
+-        return self._compute_mro(context=context)
++        # Only the context-free call is memoised. A supplied context carries a
++        # path, a boundnode, a callcontext and constraints, any of which the
++        # base inference below may read, so ``context is None`` is an exact
++        # necessary condition for two calls to be asking the same question --
++        # no structural guess about what the context contains, and a
++        # context-carrying caller on another corpus is simply not admitted.
++        if context is not None:
++            return self._compute_mro(context=context)
++        generation = _structure_generation()
++        cached = self._mro_context_free
++        if cached is not None and cached[0] == generation:
++            # Callers own the list they receive today: ``typecheck`` slices it
++            # and ``utils`` reverses it in place. That promise must not narrow,
++            # so the stored linearisation is never handed out directly.
++            return cached[1].copy()
++        # An MroError is deliberately not memoised: it is rare, and a stored
++        # exception would change its identity and its traceback.
++        mro = self._compute_mro(context=None)
++        self._mro_context_free = (generation, mro)
++        return mro.copy()
+ 
+     def bool_value(self, context: InferenceContext | None = None) -> Literal[True]:
+         """Determine the boolean value of this node.

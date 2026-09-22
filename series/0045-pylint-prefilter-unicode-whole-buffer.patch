@@ -1,0 +1,343 @@
+Subject: [PATCH 45/58] pylint: prefilter Unicode checks with an exact whole-buffer scan
+
+Mechanism: Use an exact-type, allowlisted-codec whole-buffer admission scan before the Unicode checker’s per-line decode and marker loop.
+
+Necessary condition: if none of the encoded marker bytes occurs in the complete buffer, no line-level scan can report one; every uncertain stream, codec or checker shape falls back.
+
+Measured effect: Included in S024 M001’s +0.4588% (6/6) composite. The season review calls it an exact UTF-8 whole-buffer prefilter; no isolated percentage is claimed.
+
+Assumptions and limits: exact built-in stream/checker shapes and allowlisted codecs only; seek/position and decode behavior are preserved on every declined case.
+
+Contract: this patch claims only the necessary condition and assumptions
+above. Its measured effect is not additive unless the cited evidence says so.
+
+Evidence: /opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/T2/S024/M002/candidate-team/LEDGER.md
+
+---
+diff -ruN --strip-trailing-cr a/pylint/pylint/checkers/unicode.py b/pylint/pylint/checkers/unicode.py
+--- a/pylint/pylint/checkers/unicode.py
++++ b/pylint/pylint/checkers/unicode.py
+@@ -309,6 +309,298 @@
+     return bytes([min(common)]), tuple(searches)
+ 
+ 
++# --------------------------------------------------------------------------
++# M2c: whole-buffer admission for the per-line scan of ``process_module``.
++#
++# The per-line loop of ``process_module`` decodes and scans every line of every
++# file to answer, on ordinary source, "nothing here".  Its only observable
++# effects are the two ``add_message`` calls in ``_check_bidi_chars`` and
++# ``_check_invalid_chars``, and each of those fires only when a marker -- a
++# ``BAD_CHARS`` entry, or a ``BIDI_UNICODE`` entry when the codec is unicode --
++# occurs in some line.  Every line handed to those methods is a byte substring
++# of the file buffer: line iteration partitions the buffer, ``_remove_bom``
++# only deletes leading bytes of line 1, and ``_fix_utf16_32_line_stream`` is a
++# pass-through for the codecs admitted below.  So "no marker anywhere in the
++# buffer" is a necessary condition for the loop to say anything, and it is one
++# pass of ``bytes.__contains__`` -- the optimised C search -- rather than
++# ~343 ns of decode-and-scan per line.
++#
++# The relation that has to be preserved is exactly "does this buffer contain a
++# marker", not which line or which column: on rejection no message exists to
++# place.  Over-admission is therefore free of consequence -- the admitted path
++# runs the unmodified stock loop from a re-sought stream and re-derives every
++# position itself.  Under-admission is the only defect, and it needs a codec
++# for which a character present in the decoded text is *not* a byte substring
++# of the encoding.  That is what the allowlist is for.
++#
++# Who can violate P: (a) a stateful or shift codec (ISO-2022, UTF-7) or any
++# codec whose encoding of a character depends on its neighbours -- excluded by
++# name, everything not on the allowlist runs stock; (b) a subclass overriding
++# ``_find_line_matches``, ``_check_invalid_chars``, ``_check_bidi_chars`` or
++# ``_determine_codec`` -- excluded by the exact type test at the call site;
++# (c) a plugin that replaces ``Module.stream`` with an object that counts
++# ``read`` against ``readline``, or that yields different bytes on a second
++# pass -- excluded by the exact stream type test at the call site; (d) a
++# mutation of ``BAD_CHARS``/``BIDI_UNICODE`` between building the plan and
++# using it, which is the assumption this file already makes in its class body.
++_ADMISSION_CODECS = frozenset({"utf-8", "iso-8859-1"})
++
++# Codecs for which ``bytes.decode`` is total, so ``_find_line_matches`` can
++# never take its ``UnicodeDecodeError`` byte-search branch.  For these, a
++# marker character that cannot be *encoded* in the codec also cannot appear in
++# any string the codec decodes to, so dropping it from the marker set loses
++# nothing.  For every other admitted codec an unencodable marker rejects the
++# whole plan instead.
++_TOTAL_DECODE_CODECS = frozenset({"iso-8859-1"})
++
++
++class _AdmissionPlan(NamedTuple):
++    """Markers for one codec, arranged so the common answer costs the least."""
++
++    singles: tuple[bytes, ...]
++    """Whole markers that are a single byte; tested directly."""
++
++    multi: tuple[tuple[bytes, tuple[bytes, ...]], ...]
++    """(lead byte, whole markers starting with it).  A marker occurring in the
++    buffer puts its lead byte in the buffer, so the lead byte is a necessary
++    condition for the group and one scan can stand for several."""
++
++    prefixes: tuple[tuple[bytes, tuple[tuple[bytes, tuple[bytes, ...]], ...]], ...]
++    """``multi`` with a second level keyed on each marker's two-byte prefix.
++
++    Derived from ``multi`` by ``_prefix_levels`` so the two cannot drift; the
++    same necessary-condition argument applies one byte further along.  It
++    exists because the lead byte alone is a weak condition on real source:
++    every bidi marker here leads with ``0xE2``, which is also the lead byte of
++    every dash, quotation mark, arrow and box-drawing character, so a package
++    that renders terminals pays the whole per-marker scan on every chunk of
++    every such file (B10, job ``90154f4c``: 17 of rich's 78 files, 545 KB of
++    934 KB).
++
++    The second level sits *under* the lead-byte test, never in place of it:
++    a chunk with no ``0xE2`` in it costs exactly what it cost before, one
++    scan.  B17 priced the replacement form -- two prefix scans instead of one
++    lead scan -- at a net loss of 3.523 ms over the corpus (job ``87d6c5d5``),
++    because the six packages with no ``0xE2`` paid 10-20x for a group that
++    never runs.  That reading refutes the replacement and not this nesting;
++    the two were measured separately and disagree in sign."""
++
++    cr: bytes
++    """The encoded carriage return, handled apart; see ``_buffer_admits``."""
++
++    crlf: bytes
++    """``cr`` followed by the encoded newline."""
++
++
++def _marker_survives_context(text: str, encoded: bytes, codec: str) -> bool:
++    """Whether ``encoded`` is a faithful byte witness for ``text``.
++
++    Two directions, both executed rather than asserted:
++
++    *Sufficiency of the buffer scan* -- the marker's bytes must still appear
++    when the character is surrounded by ordinary source, so that a line
++    containing the character makes the buffer contain ``encoded``.  A shift
++    codec (ISO-2022) or a base64-framed one (UTF-7) fails here, because the
++    encoding of a character depends on its neighbours.
++
++    *Absence of a spurious hit* -- the marker's bytes must not appear in the
++    encoding of the surrounding text alone, or the scan would admit on every
++    file and buy nothing.
++
++    This is a necessary-condition test, not a proof for every context; the
++    name allowlist carries the rest.  It exists so that widening the allowlist
++    is a decision someone has to argue *and* pass, rather than only argue.
++    """
++    left, right = "A = 1\n", "\nB = 2\n"
++    try:
++        with_marker = (left + text + right).encode(codec)
++        without_marker = (left + right).encode(codec)
++    except (UnicodeError, LookupError, ValueError):
++        return False
++    return encoded in with_marker and encoded not in without_marker
++
++
++@lru_cache(maxsize=None)
++def _whole_buffer_admission_plan(codec: str) -> _AdmissionPlan | None:
++    """Build the admission plan for ``codec``, or ``None`` to run stock.
++
++    Every marker is derived by encoding the module constants at run time and
++    then put through ``_marker_survives_context``.  Nothing is hardcoded: a
++    future edit to ``BAD_CHARS`` or ``BIDI_UNICODE`` cannot make this guard
++    wrong, only make it decline.
++
++    Recorded so the next reader does not have to rediscover it: this does
++    *not* protect against ``_encode_without_bom`` failing to strip the
++    signature of ``utf-8-sig`` -- ``"utf-8-sig"`` is not a key of
++    ``UNICODE_BOMS``, so both that helper and a plain ``str.encode`` return the
++    BOM and agree with each other.  That defect is out of reach here for two
++    independent reasons: ``_normalize_codec_name`` folds ``utf-8-sig`` to
++    ``utf-8`` before any of this runs, and ``utf-8-sig`` is not on the
++    allowlist.  It is inherited, it is not ours, and it is not repaired here.
++    """
++    if codec not in _ADMISSION_CODECS:
++        return None
++    return _derive_admission_plan(codec)
++
++
++def _derive_admission_plan(codec: str) -> _AdmissionPlan | None:
++    """The derivation, without the name allowlist, so it can be tested alone."""
++    singles: list[bytes] = []
++    multi: dict[bytes, list[bytes]] = {}
++    cr: bytes | None = None
++    total_decode = codec in _TOTAL_DECODE_CODECS
++
++    # ``_check_bidi_chars`` returns before looking at the line when the codec
++    # is not unicode, so those markers are not part of the condition there.
++    wanted: list[str] = [char.unescaped for char in BAD_CHARS]
++    if UnicodeChecker._is_unicode(codec):  # pylint: disable=protected-access
++        wanted += BIDI_UNICODE
++
++    for text in wanted:
++        try:
++            encoded = _cached_encode_search(text, codec)
++        except (UnicodeError, LookupError, ValueError):
++            # Unencodable here means unrepresentable in anything this codec
++            # decodes to -- but only when the byte-search branch is out of
++            # reach.  Otherwise decline.
++            if total_decode:
++                continue
++            return None
++        if not encoded or not _marker_survives_context(text, encoded, codec):
++            return None
++        if text == "\r":
++            cr = encoded
++            continue
++        if len(encoded) == 1:
++            singles.append(encoded)
++        else:
++            multi.setdefault(encoded[:1], []).append(encoded)
++
++    try:
++        newline = _cached_encode_search("\n", codec)
++    except (UnicodeError, LookupError, ValueError):
++        return None
++    if cr is None or len(cr) != 1 or len(newline) != 1:
++        # The carriage-return argument in ``_buffer_admits`` counts bytes and
++        # reasons about "\r\n" at the end of a line; it is stated for
++        # single-byte line endings only.
++        return None
++
++    multi_levels = tuple((lead, tuple(group)) for lead, group in multi.items())
++    return _AdmissionPlan(
++        singles=tuple(singles),
++        multi=multi_levels,
++        prefixes=_prefix_levels(multi_levels),
++        cr=cr,
++        crlf=cr + newline,
++    )
++
++
++def _prefix_levels(
++    multi: tuple[tuple[bytes, tuple[bytes, ...]], ...],
++) -> tuple[tuple[bytes, tuple[tuple[bytes, tuple[bytes, ...]], ...]], ...]:
++    """Split each lead-byte group by the markers' two-byte prefix.
++
++    Every entry of ``multi`` is at least two bytes long -- a one-byte marker
++    goes to ``singles`` -- so the prefix is a real prefix, and the containment
++    argument that licenses the lead-byte test licenses this one unchanged: a
++    marker occurring in the buffer puts its first two bytes in the buffer.  A
++    two-byte marker is its own prefix and is simply tested twice on a hit.
++    """
++    levels = []
++    for lead, group in multi:
++        by_prefix: dict[bytes, list[bytes]] = {}
++        for marker in group:
++            by_prefix.setdefault(marker[:2], []).append(marker)
++        levels.append(
++            (lead, tuple((prefix, tuple(g)) for prefix, g in by_prefix.items()))
++        )
++    return tuple(levels)
++
++
++_SCAN_CHUNK = 1 << 16
++
++
++def _stream_admits(stream, plan: _AdmissionPlan) -> bool:
++    """Whether any line of the rest of ``stream`` could produce a message.
++
++    Read in bounded chunks rather than whole.  Upstream holds one line at a
++    time, so a whole-file read would make peak memory grow with the size of
++    the input on a path where upstream's does not -- a distinction a generated
++    or hostile source file can exercise on purpose, and one that does not need
++    a corpus to show up in order to be real.  The transient here is one chunk
++    plus a carry of two bytes, whatever the file.
++
++    A marker straddling a chunk boundary is still found, because each chunk is
++    searched together with the last ``carry_len`` bytes of the chunk before it
++    and ``carry_len`` is one less than the longest marker.  Existence is
++    monotone, so searching an overlapping window twice can only repeat a yes.
++
++    Carriage return is the one marker ordinary source carries, so testing for
++    its presence alone would decline on every CRLF file and buy nothing.
++    ``_map_positions_to_result`` ignores a ``\\r`` sitting at ``len(line) - 2``
++    of a line that ends in ``\\n``, and never records position 0.  If every
++    ``\\r`` is immediately followed by ``\\n`` -- exactly
++    ``count("\\r") == count("\\r\\n")``, since the first count includes the
++    pairs -- then each one is the penultimate character of a line ending in
++    ``\\n``, i.e. at the ignored position, and no carriage-return message is
++    possible.  The two counts are exact and do not overlap: ``\\r`` is counted
++    over disjoint chunks, and ``\\r\\n`` likewise, plus one for the single
++    straddling position -- the previous chunk's last byte and this chunk's
++    first -- which is the only place a pair can cross a boundary.
++
++    Both counts are gated on ``cr in chunk`` (B10).  They cannot contribute
++    unless a ``\\r`` is present, and the gate is one ``memchr`` against two
++    whole-buffer passes, one of which formerly copied every chunk in order to
++    prefix one byte to it.  Counted rather than argued: on the 249 corpus
++    files that bookkeeping was 92% of the scan's cost on every package with no
++    ``0xE2`` in it (9.296 ms for the whole scan, 4.378 ms without it; B10, job
++    ``90154f4c``).  It ran on every chunk of every file to answer a question
++    that arises only on a file containing a carriage return, of which this
++    corpus has none -- and on a CRLF codebase, where the question does arise,
++    the copy is now gone as well.  Revert for either half is the unconditional
++    pair of counts and the flat ``plan.multi`` loop; the verdict is unchanged
++    either way, so a revert costs time and no behaviour.
++    """
++    carry_len = 0
++    for _lead, group in plan.multi:
++        for marker in group:
++            if len(marker) - 1 > carry_len:
++                carry_len = len(marker) - 1
++
++    carry = b""
++    prev_byte = b""
++    cr = plan.cr
++    crlf = plan.crlf
++    newline = crlf[1:2]
++    cr_total = 0
++    crlf_total = 0
++    while True:
++        chunk = stream.read(_SCAN_CHUNK)
++        if not chunk:
++            break
++        window = carry + chunk if carry else chunk
++        for marker in plan.singles:
++            if marker in window:
++                return True
++        for lead, prefixes in plan.prefixes:
++            if lead in window:
++                for prefix, group in prefixes:
++                    if prefix in window:
++                        for marker in group:
++                            if marker in window:
++                                return True
++        if cr in chunk:
++            cr_total += chunk.count(cr)
++            crlf_total += chunk.count(crlf)
++        if prev_byte == cr and chunk[:1] == newline:
++            crlf_total += 1
++        if carry_len:
++            carry = window[-carry_len:]
++        prev_byte = chunk[-1:]
++    return cr_total != crlf_total
++
++
+ def _fix_utf16_32_line_stream(steam: Iterable[bytes], codec: str) -> Iterable[bytes]:
+     r"""Handle line ending for UTF16 and UTF32 correctly.
+ 
+@@ -625,6 +917,24 @@
+ 
+             stream.seek(0)
+ 
++            # M2c.  This fast path is taken only when P: the checker is
++            # exactly ``UnicodeChecker``, the stream is exactly one of the two
++            # objects ``Module.stream`` returns, the codec is on the allowlist,
++            # and no marker occurs anywhere in the file buffer.  P is a
++            # necessary condition for the loop below to produce any observable
++            # effect; the argument and the list of who can violate it are
++            # written above ``_ADMISSION_CODECS``.  On admission the buffer is
++            # dropped, the stream is re-sought and the unmodified stock loop
++            # runs, so an admitted file is stock plus one scan and one read.
++            if type(self) is UnicodeChecker and (
++                type(stream) is io.BufferedReader or type(stream) is io.BytesIO
++            ):
++                plan = _whole_buffer_admission_plan(codec)
++                if plan is not None:
++                    if not _stream_admits(stream, plan):
++                        return
++                    stream.seek(0)
++
+             # Check for invalid content (controls/chars)
+             for lineno, line in enumerate(
+                 _fix_utf16_32_line_stream(stream, codec), start=1

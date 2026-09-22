@@ -1,0 +1,586 @@
+Subject: [PATCH 02/58] astroid: initialize common rebuilt nodes directly
+
+Mechanism: Inline ordinary node initialization and postinit stores for common raw-AST
+visitors while preserving positions, parents, child order and namespace writes.
+
+Necessary condition: the original initialization must consist of the reproduced field stores.
+The constant special case and unknown Name/Attribute contexts retain stock paths.
+
+Measured effect: Inherited S005/base component; no isolated measurement in STATE or the
+season ledger. S005 T4 M003 +1.091% (2/2) is composite evidence only.
+The primary S005 controller-facts receipt records confirmation +0.7726%
+(8/8) versus incumbent, RSS growth 0.1239%; this confirms the
+historical composite, not this isolated base component.
+
+Assumptions and limits: native node constructors and normal raw-AST objects. BASE does not
+guard all monkeypatched constructors; retained _stock_ methods are not a
+general automatic admission system. No new high-frequency wrappers are added.
+
+Contract: this patch claims only the necessary condition and assumptions
+above. Its measured effect is not additive unless the cited evidence says so.
+
+Evidence: /opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/knowledge/S005.md
+Evidence: /opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/knowledge/S005.controller-facts.json
+Evidence: /opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/knowledge/S021.md
+
+---
+diff -ruN --strip-trailing-cr a/astroid/astroid/rebuilder.py b/astroid/astroid/rebuilder.py
+--- a/astroid/astroid/rebuilder.py
++++ b/astroid/astroid/rebuilder.py
+@@ -774,7 +774,7 @@
+     ) -> nodes.AsyncWith:
+         return self._visit_with(nodes.AsyncWith, node, parent)
+ 
+-    def visit_assign(self, node: ast.Assign, parent: nodes.NodeNG) -> nodes.Assign:
++    def _stock_visit_assign(self, node: ast.Assign, parent: nodes.NodeNG) -> nodes.Assign:
+         """Visit a Assign node by returning a fresh instance of it."""
+         newnode = nodes.Assign(
+             lineno=node.lineno,
+@@ -791,6 +791,33 @@
+         )
+         return newnode
+ 
++
++    def visit_assign(self, node: ast.Assign, parent: nodes.NodeNG) -> nodes.Assign:
++        newnode = nodes.Assign.__new__(nodes.Assign)
++        newnode.lineno = node.lineno
++        newnode.col_offset = node.col_offset
++        newnode.end_lineno = node.end_lineno
++        newnode.end_col_offset = node.end_col_offset
++        newnode.parent = parent
++        newnode.position = None
++
++        type_comment = getattr(node, "type_comment", None)
++        if type_comment:
++            type_annotation = self.check_type_comment(node, parent=newnode)
++        else:
++            type_annotation = None
++
++        targets = node.targets
++        if len(targets) == 1:
++            newnode.targets = [self.visit(targets[0], newnode)]
++        else:
++            newnode.targets = [self.visit(child, newnode) for child in targets]
++
++        newnode.value = self.visit(node.value, newnode)
++        newnode.type_annotation = type_annotation
++        return newnode
++
++
+     def visit_annassign(
+         self, node: ast.AnnAssign, parent: nodes.NodeNG
+     ) -> nodes.AnnAssign:
+@@ -857,7 +884,7 @@
+         )
+         return newnode
+ 
+-    def visit_binop(self, node: ast.BinOp, parent: nodes.NodeNG) -> nodes.BinOp:
++    def _stock_visit_binop(self, node: ast.BinOp, parent: nodes.NodeNG) -> nodes.BinOp:
+         """Visit a BinOp node by returning a fresh instance of it."""
+         newnode = nodes.BinOp(
+             op=BIN_OP_CLASSES[type(node.op)],
+@@ -872,6 +899,21 @@
+         )
+         return newnode
+ 
++
++    def visit_binop(self, node: ast.BinOp, parent: nodes.NodeNG) -> nodes.BinOp:
++        newnode = nodes.BinOp.__new__(nodes.BinOp)
++        newnode.op = BIN_OP_CLASSES[type(node.op)]
++        newnode.lineno = node.lineno
++        newnode.col_offset = node.col_offset
++        newnode.end_lineno = node.end_lineno
++        newnode.end_col_offset = node.end_col_offset
++        newnode.parent = parent
++        newnode.position = None
++        newnode.left = self.visit(node.left, newnode)
++        newnode.right = self.visit(node.right, newnode)
++        return newnode
++
++
+     def visit_boolop(self, node: ast.BoolOp, parent: nodes.NodeNG) -> nodes.BoolOp:
+         """Visit a BoolOp node by returning a fresh instance of it."""
+         newnode = nodes.BoolOp(
+@@ -885,7 +927,7 @@
+         newnode.postinit([self.visit(child, newnode) for child in node.values])
+         return newnode
+ 
+-    def visit_break(self, node: ast.Break, parent: nodes.NodeNG) -> nodes.Break:
++    def _stock_visit_break(self, node: ast.Break, parent: nodes.NodeNG) -> nodes.Break:
+         """Visit a Break node by returning a fresh instance of it."""
+         return nodes.Break(
+             lineno=node.lineno,
+@@ -895,7 +937,19 @@
+             parent=parent,
+         )
+ 
+-    def visit_call(self, node: ast.Call, parent: nodes.NodeNG) -> nodes.Call:
++
++    def visit_break(self, node: ast.Break, parent: nodes.NodeNG) -> nodes.Break:
++        newnode = nodes.Break.__new__(nodes.Break)
++        newnode.lineno = node.lineno
++        newnode.col_offset = node.col_offset
++        newnode.end_lineno = node.end_lineno
++        newnode.end_col_offset = node.end_col_offset
++        newnode.parent = parent
++        newnode.position = None
++        return newnode
++
++
++    def _stock_visit_call(self, node: ast.Call, parent: nodes.NodeNG) -> nodes.Call:
+         """Visit a CallFunc node by returning a fresh instance of it."""
+         newnode = nodes.Call(
+             lineno=node.lineno,
+@@ -911,6 +965,30 @@
+         )
+         return newnode
+ 
++
++    def visit_call(self, node: ast.Call, parent: nodes.NodeNG) -> nodes.Call:
++        newnode = nodes.Call.__new__(nodes.Call)
++        newnode.lineno = node.lineno
++        newnode.col_offset = node.col_offset
++        newnode.end_lineno = node.end_lineno
++        newnode.end_col_offset = node.end_col_offset
++        newnode.parent = parent
++        newnode.position = None
++
++        newnode.func = self.visit(node.func, newnode)
++        newnode.args = (
++            [self.visit(child, newnode) for child in node.args]
++            if node.args
++            else []
++        )
++        newnode.keywords = (
++            [self.visit(child, newnode) for child in node.keywords]
++            if node.keywords
++            else []
++        )
++        return newnode
++
++
+     def visit_classdef(
+         self, node: ast.ClassDef, parent: nodes.NodeNG
+     ) -> nodes.ClassDef:
+@@ -951,7 +1029,7 @@
+         parent.set_local(newnode.name, newnode)
+         return newnode
+ 
+-    def visit_continue(
++    def _stock_visit_continue(
+         self, node: ast.Continue, parent: nodes.NodeNG
+     ) -> nodes.Continue:
+         """Visit a Continue node by returning a fresh instance of it."""
+@@ -963,7 +1041,21 @@
+             parent=parent,
+         )
+ 
+-    def visit_compare(self, node: ast.Compare, parent: nodes.NodeNG) -> nodes.Compare:
++
++    def visit_continue(
++        self, node: ast.Continue, parent: nodes.NodeNG
++    ) -> nodes.Continue:
++        newnode = nodes.Continue.__new__(nodes.Continue)
++        newnode.lineno = node.lineno
++        newnode.col_offset = node.col_offset
++        newnode.end_lineno = node.end_lineno
++        newnode.end_col_offset = node.end_col_offset
++        newnode.parent = parent
++        newnode.position = None
++        return newnode
++
++
++    def _stock_visit_compare(self, node: ast.Compare, parent: nodes.NodeNG) -> nodes.Compare:
+         """Visit a Compare node by returning a fresh instance of it."""
+         newnode = nodes.Compare(
+             lineno=node.lineno,
+@@ -984,6 +1076,23 @@
+         )
+         return newnode
+ 
++
++    def visit_compare(self, node: ast.Compare, parent: nodes.NodeNG) -> nodes.Compare:
++        newnode = nodes.Compare.__new__(nodes.Compare)
++        newnode.lineno = node.lineno
++        newnode.col_offset = node.col_offset
++        newnode.end_lineno = node.end_lineno
++        newnode.end_col_offset = node.end_col_offset
++        newnode.parent = parent
++        newnode.position = None
++        newnode.left = self.visit(node.left, newnode)
++        newnode.ops = [
++            (CMP_OP_CLASSES[op.__class__], self.visit(expr, newnode))
++            for (op, expr) in zip(node.ops, node.comparators)
++        ]
++        return newnode
++
++
+     def visit_comprehension(
+         self, node: ast.comprehension, parent: nodes.NodeNG
+     ) -> nodes.Comprehension:
+@@ -1114,7 +1223,7 @@
+         )
+         return newnode
+ 
+-    def visit_expr(self, node: ast.Expr, parent: nodes.NodeNG) -> nodes.Expr:
++    def _stock_visit_expr(self, node: ast.Expr, parent: nodes.NodeNG) -> nodes.Expr:
+         """Visit a Expr node by returning a fresh instance of it."""
+         newnode = nodes.Expr(
+             lineno=node.lineno,
+@@ -1126,6 +1235,19 @@
+         newnode.postinit(self.visit(node.value, newnode))
+         return newnode
+ 
++
++    def visit_expr(self, node: ast.Expr, parent: nodes.NodeNG) -> nodes.Expr:
++        newnode = nodes.Expr.__new__(nodes.Expr)
++        newnode.lineno = node.lineno
++        newnode.col_offset = node.col_offset
++        newnode.end_lineno = node.end_lineno
++        newnode.end_col_offset = node.end_col_offset
++        newnode.parent = parent
++        newnode.position = None
++        newnode.value = self.visit(node.value, newnode)
++        return newnode
++
++
+     def visit_excepthandler(
+         self, node: ast.ExceptHandler, parent: nodes.NodeNG
+     ) -> nodes.ExceptHandler:
+@@ -1293,7 +1415,7 @@
+         )
+         return newnode
+ 
+-    def visit_attribute(
++    def _stock_visit_attribute(
+         self, node: ast.Attribute, parent: nodes.NodeNG
+     ) -> nodes.Attribute | nodes.AssignAttr | nodes.DelAttr:
+         """Visit an Attribute node by returning a fresh instance of it."""
+@@ -1337,6 +1459,52 @@
+         newnode.postinit(self.visit(node.value, newnode))
+         return newnode
+ 
++
++    def visit_attribute(
++        self, node: ast.Attribute, parent: nodes.NodeNG
++    ) -> nodes.Attribute | nodes.AssignAttr | nodes.DelAttr:
++        ctx_type = type(node.ctx)
++        if ctx_type is ast.Load:
++            newnode = nodes.Attribute.__new__(nodes.Attribute)
++            newnode.attrname = node.attr
++            newnode.lineno = node.lineno
++            newnode.col_offset = node.col_offset
++            newnode.end_lineno = node.end_lineno
++            newnode.end_col_offset = node.end_col_offset
++            newnode.parent = parent
++            newnode.position = None
++            newnode.expr = self.visit(node.value, newnode)
++            return newnode
++
++        if ctx_type is ast.Store:
++            newnode = nodes.AssignAttr.__new__(nodes.AssignAttr)
++            newnode.attrname = node.attr
++            newnode.lineno = node.lineno
++            newnode.col_offset = node.col_offset
++            newnode.end_lineno = node.end_lineno
++            newnode.end_col_offset = node.end_col_offset
++            newnode.parent = parent
++            newnode.position = None
++            newnode.expr = self.visit(node.value, newnode)
++            if not isinstance(parent, nodes.ExceptHandler):
++                self._delayed_assattr.append(newnode)
++            return newnode
++
++        if ctx_type is ast.Del:
++            newnode = nodes.DelAttr.__new__(nodes.DelAttr)
++            newnode.attrname = node.attr
++            newnode.lineno = node.lineno
++            newnode.col_offset = node.col_offset
++            newnode.end_lineno = node.end_lineno
++            newnode.end_col_offset = node.end_col_offset
++            newnode.parent = parent
++            newnode.position = None
++            newnode.expr = self.visit(node.value, newnode)
++            return newnode
++
++        return self._stock_visit_attribute(node, parent)
++
++
+     def visit_global(self, node: ast.Global, parent: nodes.NodeNG) -> nodes.Global:
+         """Visit a Global node to become astroid."""
+         newnode = nodes.Global(
+@@ -1475,7 +1643,7 @@
+         newnode.postinit(self.visit(node.args, newnode), self.visit(node.body, newnode))
+         return newnode
+ 
+-    def visit_list(self, node: ast.List, parent: nodes.NodeNG) -> nodes.List:
++    def _stock_visit_list(self, node: ast.List, parent: nodes.NodeNG) -> nodes.List:
+         """Visit a List node by returning a fresh instance of it."""
+         context = self._get_context(node)
+         newnode = nodes.List(
+@@ -1489,6 +1657,21 @@
+         newnode.postinit([self.visit(child, newnode) for child in node.elts])
+         return newnode
+ 
++
++    def visit_list(self, node: ast.List, parent: nodes.NodeNG) -> nodes.List:
++        newnode = nodes.List.__new__(nodes.List)
++        newnode.ctx = CONTEXT_CLASSES.get(type(node.ctx), Context.Load)
++        newnode.lineno = node.lineno
++        newnode.col_offset = node.col_offset
++        newnode.end_lineno = node.end_lineno
++        newnode.end_col_offset = node.end_col_offset
++        newnode.parent = parent
++        newnode.position = None
++        elts = node.elts
++        newnode.elts = [self.visit(child, newnode) for child in elts] if elts else []
++        return newnode
++
++
+     def visit_listcomp(
+         self, node: ast.ListComp, parent: nodes.NodeNG
+     ) -> nodes.ListComp:
+@@ -1506,7 +1689,7 @@
+         )
+         return newnode
+ 
+-    def visit_name(
++    def _stock_visit_name(
+         self, node: ast.Name, parent: nodes.NodeNG
+     ) -> nodes.Name | nodes.AssignName | nodes.DelName:
+         """Visit a Name node by returning a fresh instance of it."""
+@@ -1545,6 +1728,49 @@
+             self._save_assignment(newnode)
+         return newnode
+ 
++
++    def visit_name(
++        self, node: ast.Name, parent: nodes.NodeNG
++    ) -> nodes.Name | nodes.AssignName | nodes.DelName:
++        ctx_type = type(node.ctx)
++        if ctx_type is ast.Load:
++            newnode = nodes.Name.__new__(nodes.Name)
++            newnode.name = node.id
++            newnode.lineno = node.lineno
++            newnode.col_offset = node.col_offset
++            newnode.end_lineno = node.end_lineno
++            newnode.end_col_offset = node.end_col_offset
++            newnode.parent = parent
++            newnode.position = None
++            return newnode
++
++        if ctx_type is ast.Store:
++            newnode = nodes.AssignName.__new__(nodes.AssignName)
++            newnode.name = node.id
++            newnode.lineno = node.lineno
++            newnode.col_offset = node.col_offset
++            newnode.end_lineno = node.end_lineno
++            newnode.end_col_offset = node.end_col_offset
++            newnode.parent = parent
++            newnode.position = None
++            self._save_assignment(newnode)
++            return newnode
++
++        if ctx_type is ast.Del:
++            newnode = nodes.DelName.__new__(nodes.DelName)
++            newnode.name = node.id
++            newnode.lineno = node.lineno
++            newnode.col_offset = node.col_offset
++            newnode.end_lineno = node.end_lineno
++            newnode.end_col_offset = node.end_col_offset
++            newnode.parent = parent
++            newnode.position = None
++            self._save_assignment(newnode)
++            return newnode
++
++        return self._stock_visit_name(node, parent)
++
++
+     def visit_nonlocal(
+         self, node: ast.Nonlocal, parent: nodes.NodeNG
+     ) -> nodes.Nonlocal:
+@@ -1558,7 +1784,7 @@
+             parent=parent,
+         )
+ 
+-    def visit_constant(self, node: ast.Constant, parent: nodes.NodeNG) -> nodes.Const:
++    def _stock_visit_constant(self, node: ast.Constant, parent: nodes.NodeNG) -> nodes.Const:
+         """Visit a Constant node by returning a fresh instance of Const."""
+         return nodes.Const(
+             value=node.value,
+@@ -1570,6 +1796,24 @@
+             parent=parent,
+         )
+ 
++
++    def visit_constant(
++        self, node: ast.Constant, parent: nodes.NodeNG
++    ) -> nodes.Const:
++        if getattr(node.value, "__name__", None) == "__doc__":
++            return self._stock_visit_constant(node, parent)
++        newnode = nodes.Const.__new__(nodes.Const)
++        newnode.value = node.value
++        newnode.kind = node.kind
++        newnode.lineno = node.lineno
++        newnode.col_offset = node.col_offset
++        newnode.end_lineno = node.end_lineno
++        newnode.end_col_offset = node.end_col_offset
++        newnode.parent = parent
++        newnode.position = None
++        return newnode
++
++
+     def visit_paramspec(
+         self, node: ast.ParamSpec, parent: nodes.NodeNG
+     ) -> nodes.ParamSpec:
+@@ -1591,7 +1835,7 @@
+         )
+         return newnode
+ 
+-    def visit_pass(self, node: ast.Pass, parent: nodes.NodeNG) -> nodes.Pass:
++    def _stock_visit_pass(self, node: ast.Pass, parent: nodes.NodeNG) -> nodes.Pass:
+         """Visit a Pass node by returning a fresh instance of it."""
+         return nodes.Pass(
+             lineno=node.lineno,
+@@ -1601,6 +1845,18 @@
+             parent=parent,
+         )
+ 
++
++    def visit_pass(self, node: ast.Pass, parent: nodes.NodeNG) -> nodes.Pass:
++        newnode = nodes.Pass.__new__(nodes.Pass)
++        newnode.lineno = node.lineno
++        newnode.col_offset = node.col_offset
++        newnode.end_lineno = node.end_lineno
++        newnode.end_col_offset = node.end_col_offset
++        newnode.parent = parent
++        newnode.position = None
++        return newnode
++
++
+     def visit_raise(self, node: ast.Raise, parent: nodes.NodeNG) -> nodes.Raise:
+         """Visit a Raise node by returning a fresh instance of it."""
+         newnode = nodes.Raise(
+@@ -1617,7 +1873,7 @@
+         )
+         return newnode
+ 
+-    def visit_return(self, node: ast.Return, parent: nodes.NodeNG) -> nodes.Return:
++    def _stock_visit_return(self, node: ast.Return, parent: nodes.NodeNG) -> nodes.Return:
+         """Visit a Return node by returning a fresh instance of it."""
+         newnode = nodes.Return(
+             lineno=node.lineno,
+@@ -1629,6 +1885,19 @@
+         newnode.postinit(self.visit(node.value, newnode))
+         return newnode
+ 
++
++    def visit_return(self, node: ast.Return, parent: nodes.NodeNG) -> nodes.Return:
++        newnode = nodes.Return.__new__(nodes.Return)
++        newnode.lineno = node.lineno
++        newnode.col_offset = node.col_offset
++        newnode.end_lineno = node.end_lineno
++        newnode.end_col_offset = node.end_col_offset
++        newnode.parent = parent
++        newnode.position = None
++        newnode.value = self.visit(node.value, newnode) if node.value is not None else None
++        return newnode
++
++
+     def visit_set(self, node: ast.Set, parent: nodes.NodeNG) -> nodes.Set:
+         """Visit a Set node by returning a fresh instance of it."""
+         newnode = nodes.Set(
+@@ -1672,7 +1941,7 @@
+         )
+         return newnode
+ 
+-    def visit_subscript(
++    def _stock_visit_subscript(
+         self, node: ast.Subscript, parent: nodes.NodeNG
+     ) -> nodes.Subscript:
+         """Visit a Subscript node by returning a fresh instance of it."""
+@@ -1690,6 +1959,23 @@
+         )
+         return newnode
+ 
++
++    def visit_subscript(
++        self, node: ast.Subscript, parent: nodes.NodeNG
++    ) -> nodes.Subscript:
++        newnode = nodes.Subscript.__new__(nodes.Subscript)
++        newnode.ctx = CONTEXT_CLASSES.get(type(node.ctx), Context.Load)
++        newnode.lineno = node.lineno
++        newnode.col_offset = node.col_offset
++        newnode.end_lineno = node.end_lineno
++        newnode.end_col_offset = node.end_col_offset
++        newnode.parent = parent
++        newnode.position = None
++        newnode.value = self.visit(node.value, newnode)
++        newnode.slice = self.visit(node.slice, newnode)
++        return newnode
++
++
+     def visit_starred(self, node: ast.Starred, parent: nodes.NodeNG) -> nodes.Starred:
+         """Visit a Starred node and return a new instance of it."""
+         context = self._get_context(node)
+@@ -1737,7 +2023,7 @@
+         )
+         return newnode
+ 
+-    def visit_tuple(self, node: ast.Tuple, parent: nodes.NodeNG) -> nodes.Tuple:
++    def _stock_visit_tuple(self, node: ast.Tuple, parent: nodes.NodeNG) -> nodes.Tuple:
+         """Visit a Tuple node by returning a fresh instance of it."""
+         context = self._get_context(node)
+         newnode = nodes.Tuple(
+@@ -1751,6 +2037,21 @@
+         newnode.postinit([self.visit(child, newnode) for child in node.elts])
+         return newnode
+ 
++
++    def visit_tuple(self, node: ast.Tuple, parent: nodes.NodeNG) -> nodes.Tuple:
++        newnode = nodes.Tuple.__new__(nodes.Tuple)
++        newnode.ctx = CONTEXT_CLASSES.get(type(node.ctx), Context.Load)
++        newnode.lineno = node.lineno
++        newnode.col_offset = node.col_offset
++        newnode.end_lineno = node.end_lineno
++        newnode.end_col_offset = node.end_col_offset
++        newnode.parent = parent
++        newnode.position = None
++        elts = node.elts
++        newnode.elts = [self.visit(child, newnode) for child in elts] if elts else []
++        return newnode
++
++
+     def visit_typealias(
+         self, node: ast.TypeAlias, parent: nodes.NodeNG
+     ) -> nodes.TypeAlias:
+@@ -1810,7 +2111,7 @@
+         )
+         return newnode
+ 
+-    def visit_unaryop(self, node: ast.UnaryOp, parent: nodes.NodeNG) -> nodes.UnaryOp:
++    def _stock_visit_unaryop(self, node: ast.UnaryOp, parent: nodes.NodeNG) -> nodes.UnaryOp:
+         """Visit a UnaryOp node by returning a fresh instance of it."""
+         newnode = nodes.UnaryOp(
+             op=UNARY_OP_CLASSES[node.op.__class__],
+@@ -1823,6 +2124,20 @@
+         newnode.postinit(self.visit(node.operand, newnode))
+         return newnode
+ 
++
++    def visit_unaryop(self, node: ast.UnaryOp, parent: nodes.NodeNG) -> nodes.UnaryOp:
++        newnode = nodes.UnaryOp.__new__(nodes.UnaryOp)
++        newnode.op = UNARY_OP_CLASSES[node.op.__class__]
++        newnode.lineno = node.lineno
++        newnode.col_offset = node.col_offset
++        newnode.end_lineno = node.end_lineno
++        newnode.end_col_offset = node.end_col_offset
++        newnode.parent = parent
++        newnode.position = None
++        newnode.operand = self.visit(node.operand, newnode)
++        return newnode
++
++
+     def visit_while(self, node: ast.While, parent: nodes.NodeNG) -> nodes.While:
+         """Visit a While node by returning a fresh instance of it."""
+         newnode = nodes.While(

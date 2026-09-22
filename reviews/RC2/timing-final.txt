@@ -1,0 +1,10 @@
+rounds 6 first arm = rc (positive = arm SLOWER than first? no: vs_first = 100*(1 - arm/first): positive = arm FASTER than first)
+rc             summed median   25.458 s   vs first  +0.000%  wins 0/6   peak HWM 248708 KiB
+rc2            summed median   24.056 s   vs first  +5.504%  wins 6/6   peak HWM 249320 KiB
+null           summed median   24.015 s   vs first  +5.547%  wins 6/6   peak HWM 248992 KiB
+s025           summed median   22.597 s   vs first +11.211%  wins 6/6   peak HWM 220476 KiB
+   rc {'startup': 0.0, 'werkzeug': 0.0, 'jinja2': 0.0, 'click': 0.0, 'web': 0.0, 'rich': 0.0, 'click-ext': 0.0}
+   rc2 {'startup': 9.302, 'werkzeug': 5.693, 'jinja2': 5.805, 'click': 5.523, 'web': 5.744, 'rich': 4.097, 'click-ext': 5.077}
+   null {'startup': 8.856, 'werkzeug': 5.794, 'jinja2': 5.647, 'click': 5.517, 'web': 6.113, 'rich': 4.33, 'click-ext': 5.213}
+   s025 {'startup': 9.827, 'werkzeug': 11.378, 'jinja2': 12.022, 'click': 10.773, 'web': 12.183, 'rich': 10.449, 'click-ext': 10.103}
+done

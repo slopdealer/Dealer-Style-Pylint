@@ -1,0 +1,44 @@
+Subject: [PATCH 46/58] pylint: reuse one TokenWrapper for a module token pass
+
+Mechanism: Construct one read-only TokenWrapper before the line loop instead of one per indent/dedent event.
+
+Necessary condition: TokenWrapper stores only the unchanged token list and neither consumer writes per-line state to it, so every construction would expose the same view.
+
+Measured effect: S024 priced this below the private lane’s resolution (about 0.03% of web by a later checkpoint); it is retained on the ownership/count argument, not a standalone speed claim.
+
+Assumptions and limits: TokenWrapper remains read-only and the tokens binding is not rebound or mutated during the loop; future per-wrapper state would invalidate the reuse.
+
+Contract: this patch claims only the necessary condition and assumptions
+above. Its measured effect is not additive unless the cited evidence says so.
+
+Evidence: /opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/T2/S024/M002/candidate-team/LEDGER.md
+Evidence: /opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/T2/S024/M003/candidate-team/LEDGER.md
+
+---
+diff -ruN --strip-trailing-cr a/pylint/pylint/checkers/format.py b/pylint/pylint/checkers/format.py
+--- a/pylint/pylint/checkers/format.py
++++ b/pylint/pylint/checkers/format.py
+@@ -424,6 +424,11 @@
+         self._visited_lines = {}
+         self._last_line_ending: str | None = None
+         last_blank_line_num = 0
++        # TokenWrapper is a read-only view holding nothing but `tokens`, `tokens` is never
++        # rebound or mutated in this loop, and neither new_line nor check_lines stores the
++        # wrapper. One instance for the module is therefore the same object graph as one
++        # instance per line, minus a tracked allocation per source line.
++        token_wrapper = TokenWrapper(tokens)
+         for idx, (tok_type, string, start, _, line) in enumerate(tokens):
+             if start[0] != line_num:
+                 line_num = start[0]
+@@ -431,9 +436,9 @@
+                 # docstring, the line member of the INDENT token does not contain
+                 # the full line; therefore we check the next token on the line.
+                 if tok_type == tokenize.INDENT:
+-                    self.new_line(TokenWrapper(tokens), idx - 1, idx + 1)
++                    self.new_line(token_wrapper, idx - 1, idx + 1)
+                 else:
+-                    self.new_line(TokenWrapper(tokens), idx - 1, idx)
++                    self.new_line(token_wrapper, idx - 1, idx)
+ 
+             match tok_type:
+                 case tokenize.NEWLINE:

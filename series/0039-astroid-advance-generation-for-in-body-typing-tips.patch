@@ -1,0 +1,92 @@
+Subject: [PATCH 39/58] astroid: advance structural generation for in-body typing tips
+
+Mechanism: Advance the structural generation at four brain_typing sites that assign _explicit_inference from inside inference bodies.
+
+Necessary condition: those assignments change later inference without registering a transform or returning a replacement, so no existing invalidation event covers them.
+
+Measured effect: The web census found 25 such assignments against 11,842 existing generation moves (0.2% additional flushes). This is a contract repair with no isolated speed claim.
+
+Assumptions and limits: limited to the four witnessed built-in typing sites; third-party direct assignments must arrange their own cache invalidation.
+
+Contract: this patch claims only the necessary condition and assumptions
+above. Its measured effect is not additive unless the cited evidence says so.
+
+Evidence: /opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/T4/S023/M003/candidate-team/FACTORING-TABLE.md
+
+---
+diff -ruN --strip-trailing-cr a/astroid/astroid/brain/brain_typing.py b/astroid/astroid/brain/brain_typing.py
+--- a/astroid/astroid/brain/brain_typing.py
++++ b/astroid/astroid/brain/brain_typing.py
+@@ -168,6 +168,12 @@
+     ):
+         # typing.Annotated is a FunctionDef on 3.13+
+         node._explicit_inference = lambda node, context: iter([value])
++        # Installing a tip from inside an inference body changes what this
++        # expression infers to while no counter has moved: ``inference_tip``
++        # advances the generation when the *registry* installs a tip, and this
++        # assignment bypasses that path. Derived structural facts keyed on the
++        # generation would otherwise keep answers taken before the change.
++        context._advance_structure_generation()
+         return iter([value])
+ 
+     if isinstance(value, nodes.ClassDef) and value.qname() in {
+@@ -192,6 +198,9 @@
+                 del cache[node.parent.slots]
+         # Avoid re-instantiating this class every time it's seen
+         node._explicit_inference = lambda node, context: iter([value])
++        # See the sibling site above: an in-body tip install advances no
++        # counter of its own.
++        context._advance_structure_generation()
+         return iter([value])
+ 
+     node = extract_node(TYPING_TYPE_TEMPLATE.format(value.qname().split(".")[-1]))
+@@ -341,6 +350,9 @@
+ 
+     # Avoid re-instantiating this class every time it's seen
+     node._explicit_inference = lambda node, context: iter([class_def])
++    # See ``infer_typing_attr``: an in-body tip install advances no counter of
++    # its own, and this one also grafts ``__class_getitem__`` into a ClassDef.
++    context._advance_structure_generation()
+     return iter([class_def])
+ 
+ 
+@@ -403,6 +415,9 @@
+     class_def.locals["__class_getitem__"] = [func_to_add]
+     # Avoid re-instantiating this class every time it's seen
+     node._explicit_inference = lambda node, context: iter([class_def])
++    # See ``infer_typing_attr``: an in-body tip install advances no counter of
++    # its own.
++    context._advance_structure_generation()
+     return iter([class_def])
+ 
+ 
+diff -ruN --strip-trailing-cr a/astroid/astroid/context.py b/astroid/astroid/context.py
+--- a/astroid/astroid/context.py
++++ b/astroid/astroid/context.py
+@@ -50,9 +50,25 @@
+     1f166d7315ec4690ad3c7579c2fab1b7, 1e4269d4d0dd4dfa84a45a794d5c96e2,
+     852c5ed5184241f1b4c0d9bb9317c0df).
+ 
++    Those counts are this site only, and this site is the *smaller* of the two
++    advance terms by two orders of magnitude.  Counting both terms in one run
++    (job ad38e2da3a7246f29be6916a0b0ad797, web; cb72a1de80f84ed99afa9f44878d4ae5,
++    single small file) gives 11,762 replacement-returning advances against 80
++    in-place ones on web, and 916 against 59 on the small file: 0.7% and 6.1%
++    of all advances respectively.  An inference tip installed by
++    ``inference_tip`` sets ``_explicit_inference`` and returns the node, so tip
++    installation advances the generation through the replacement branch rather
++    than through this one -- 11,590 of those on web against 25 in-body
++    assignments inside ``brain_typing`` (job a1c93c950f494644a8bafabc8c0d25ee).
++    Do not read the numbers above as the arrival rate of invalidation.
++
+     Upstream does not clear the inference cache at that site and this does not
+     start: only our own counter moves, which no caller can observe.  The
+-    counter has exactly one consumer, ``ClassDef._is_exception_subclass``.
++    counter has two consumers, ``ClassDef._is_exception_subclass`` and the
++    linearisation memo on ``ClassDef._compute_mro``; the second was added in
++    S023 M002 and this sentence claimed one consumer until M003.  Any further
++    consumer must be a fact that is a pure function of inference over the tree,
++    since that is what the advance events track.
+     """
+     global _STRUCTURE_GENERATION
+ 

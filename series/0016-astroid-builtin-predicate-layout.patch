@@ -1,0 +1,47 @@
+Subject: [PATCH 16/58] astroid: separate the ordinary builtin predicate path from type handling
+
+Mechanism: Put the non-type predicate path first while retaining fromkeys handling.
+
+Necessary condition: only builtin_name equal to type can require the re-module special
+case; preserve the original equality and live node read order within branches.
+
+Measured effect: S022 M004 composite versus S021: +0.9719%, 6/6 paired wins,
+90% interval [+0.855, +1.020]. This component has no isolated
+official estimate; the grouped result must not be added to other gains.
+
+Assumptions and limits: pure predicates and unchanged equality/root/field access order. This
+patch depends on the earlier named copy predicate used by Call dispatch.
+
+Contract: this patch claims only the necessary condition and assumptions
+above. Its measured effect is not additive unless the cited evidence says so.
+
+Evidence: /opt/zkgolf/corpus/Leagues/scouts/S022-END/ASTRA-FINDINGS.md
+
+---
+diff -ruN --strip-trailing-cr a/astroid/astroid/brain/brain_builtin_inference.py b/astroid/astroid/brain/brain_builtin_inference.py
+--- a/astroid/astroid/brain/brain_builtin_inference.py
++++ b/astroid/astroid/brain/brain_builtin_inference.py
+@@ -194,9 +194,21 @@
+ 
+ def _builtin_filter_predicate(node, builtin_name) -> bool:
+     # pylint: disable = too-many-boolean-expressions
++    # Keep the common registration path separate from the re special case.
++    # Equality, root lookup, and live node accesses retain their original order.
++    if not (builtin_name == "type"):
++        if isinstance(node.func, nodes.Name):
++            return node.func.name == builtin_name
++        if isinstance(node.func, nodes.Attribute):
++            return (
++                node.func.attrname == "fromkeys"
++                and isinstance(node.func.expr, nodes.Name)
++                and node.func.expr.name == "dict"
++            )
++        return False
++
+     if (
+-        builtin_name == "type"
+-        and node.root().name == "re"
++        node.root().name == "re"
+         and isinstance(node.func, nodes.Name)
+         and node.func.name == "type"
+         and isinstance(node.parent, nodes.Assign)

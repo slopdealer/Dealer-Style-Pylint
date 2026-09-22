@@ -1,0 +1,232 @@
+Subject: [PATCH 49/58] astroid: reject impossible file probes from cached directory listings
+
+Mechanism: Cache exact and case-folded directory listings and use them only to reject an ASCII basename that cannot exist before falling through to os.path.isfile.
+
+Necessary condition: absence from both listing forms is necessary on supported single-separator filesystems; present, ambiguous, non-ASCII and unlistable cases retain the real filesystem query.
+
+Measured effect: Seven-phase same-tree brackets totalled 24.22 ms saved; web was 4.81–6.41 ms depending on the same-job run. The identical-arm null moved −0.754 to +0.466 ms, so the report keeps the measured range rather than a synthetic percentage.
+
+Assumptions and limits: disabled when os.altsep is present; Unicode-normalisation ambiguity declines; manager clear_cache invalidates listings, while direct private cache clearing does not.
+
+Contract: this patch claims only the necessary condition and assumptions
+above. Its measured effect is not additive unless the cited evidence says so.
+
+Evidence: /opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/T2/S024/M004/candidate-team/LEDGER.md
+
+---
+diff -ruN --strip-trailing-cr a/astroid/astroid/manager.py b/astroid/astroid/manager.py
+--- a/astroid/astroid/manager.py
++++ b/astroid/astroid/manager.py
+@@ -26,6 +26,7 @@
+     _cache_normalize_path_,
+     _has_init,
+     cached_os_path_isfile,
++    clear_directory_listings,
+     file_info_from_modpath,
+     get_source_file,
+     is_module_name_part_of_extension_package_whitelist,
+@@ -477,6 +478,11 @@
+         ):
+             lru_cache.cache_clear()  # type: ignore[attr-defined]
+ 
++        # `cached_os_path_isfile` also rejects names using directory listings it has
++        # taken; those are not an lru_cache and are cleared here, next to it, so the two
++        # halves of that answer cannot go out of step on the supported clearing route.
++        clear_directory_listings()
++
+         for finder in spec._SPEC_FINDERS:
+             finder.find_module.cache_clear()
+ 
+diff -ruN --strip-trailing-cr a/astroid/astroid/modutils.py b/astroid/astroid/modutils.py
+--- a/astroid/astroid/modutils.py
++++ b/astroid/astroid/modutils.py
+@@ -608,9 +608,188 @@
+     )
+ 
+ 
++#: Contents of a directory that module resolution has already asked about, as a set of
++#: exact names and a set of case-folded names, or ``None`` for "not a listable
++#: directory". Cleared by `clear_directory_listings`, which `AstroidManager.clear_cache`
++#: calls next to `cached_os_path_isfile.cache_clear()`.
++_DIRECTORY_LISTINGS: dict[str, tuple[frozenset[str], frozenset[str]] | None] = {}
++
++#: The gate below splits a path on ``/`` and compares against a directory listing. On
++#: Windows both ``\`` and ``/`` separate, so `os.altsep` is not None there and the whole
++#: mechanism stays switched off, leaving `os.path.isfile` to answer every question exactly
++#: as it does today. This is read once, at import, rather than per call.
++_ONE_PATH_SEPARATOR = os.altsep is None and os.sep == "/"
++
++#: Distinguishes "this directory has not been looked at" from a cached ``None`` meaning
++#: "this directory is not listable"; both are falsy and only one of them is an answer.
++_NO_LISTING_YET = object()
++
++#: Names that a directory listing never contains even when the directory exists, so the
++#: parent-listing shortcut below must not read their absence as "this directory is not
++#: there". A search path entry written as ``<somewhere>/pkg/..`` reaches here with base
++#: ``..``; before this guard the shortcut recorded ``None`` for a perfectly listable
++#: directory and the gate then declined, silently and correctly, for every later question
++#: under it (witnessed in job 47f53d5670b54ec686a8fc7eebf7746c, B23, M004; repaired state
++#: witnessed in a0f26f9ba99142fca6a754a5fb530cb3). Answers were never wrong -- a recorded
++#: ``None`` only ever means "fall through to os.path.isfile" -- so this is a repair of a
++#: silent decline, not of a defect. It is one tuple membership test per directory, on the
++#: listing path, never on the per-question path.
++_NEVER_LISTED_NAMES = ("..", ".")
++
++
++def clear_directory_listings() -> None:
++    """Forget every directory listing taken by `cached_os_path_isfile`."""
++    _DIRECTORY_LISTINGS.clear()
++
++
++def _directory_listing(directory: str) -> tuple[frozenset[str], frozenset[str]] | None:
++    """Names in ``directory``, exact and case-folded, or None if it is not listable."""
++    parent, _sep, base = directory.rpartition("/")
++    if base and parent and base not in _NEVER_LISTED_NAMES:
++        cached_parent = _DIRECTORY_LISTINGS.get(parent)
++        if cached_parent is not None and base not in cached_parent[0]:
++            # The parent has already been listed and does not contain this name, so
++            # `directory` does not exist and does not need a failing syscall of its own.
++            # Only an already-taken listing is consulted; nothing is listed speculatively.
++            _DIRECTORY_LISTINGS[directory] = None
++            return None
++    try:
++        names = frozenset(os.listdir(directory))
++    except (OSError, ValueError):
++        # Missing, unreadable, or not a directory at all -- a regular file or a zip
++        # probed as a package directory. Recorded as "no answer", so every later question
++        # about this directory falls through to `os.path.isfile` unchanged.
++        #
++        # ValueError is caught for the same reason `genericpath.isfile` catches it: a
++        # path the operating system cannot even be asked about -- an embedded NUL, or a
++        # lone surrogate outside the surrogateescape range -- raises ValueError (or its
++        # subclass UnicodeEncodeError) rather than OSError. Stock answers False for such
++        # a path; without this clause the exception escaped `cached_os_path_isfile` and
++        # the run died where stock returned an answer. Witnessed in job
++        # 135c0cfedc144935a6c44ff985baaa54 (B23, M004): `<dir>/a\0b/mod.py` raised
++        # "ValueError: listdir: embedded null character in path" and `<dir>/\ud800/mod.py`
++        # raised UnicodeEncodeError, on cold caches, where stock returned False for both.
++        # The caught set equals `genericpath.isfile`'s as implemented today; if CPython
++        # widens that set the two drift, and that coupling is stated, not gated.
++        listing = None
++    else:
++        listing = (names, frozenset(name.lower() for name in names))
++    _DIRECTORY_LISTINGS[directory] = listing
++    return listing
++
++
+ @lru_cache(maxsize=1024)
+ def cached_os_path_isfile(path: str | os.PathLike[str]) -> bool:
+-    """A cached version of os.path.isfile that helps avoid repetitive I/O"""
++    """A cached version of os.path.isfile that helps avoid repetitive I/O.
++
++    Module resolution asks this question in scans rather than one at a time:
++    `ImportlibFinder.find_module` walks every entry of ``search_paths`` and asks seven
++    times per entry per module name -- ``entry/modname/__init__.{py,pyi,pyc}`` and
++    ``entry/modname{suffix}``. Almost all of it finds nothing. Counted on this tree,
++    lint time only, the web phase makes 14,382 stats of which 13,646 (94.9%) fail, 13,338
++    of them arriving here, over 10,549 distinct paths -- so the `lru_cache` above absorbs
++    12,388 repeat calls and can do nothing at all about the scan (T2, S024/M004, jobs
++    b4c1af8d15a743f6b43e84b0861aeeb1, dee0c742304342d1807f57768abf6cbf).
++
++    One listing of a directory answers all seven questions, and answers them for every
++    later module name too. So before paying for a stat, ask the directory: if it has
++    already been listed and does not contain this name, no file of that name is there.
++
++    THE GATE IS REJECTION-ONLY, and that is the whole of its safety argument. A name that
++    is absent from the listing returns False with no syscall. A name that is present, or a
++    directory that could not be listed, falls through to `os.path.isfile` below, so
++    symlink, permission, file-type and race semantics on the *admitting* path are stock's
++    byte for byte. Nothing here can turn a False into a True.
++
++    Rejection-only bounds the *answers*; it does not by itself bound the *failures*. The
++    gate takes a syscall of its own on the directory, and `os.listdir` has a wider failure
++    set than the `os.stat` inside `os.path.isfile` is allowed to show: `genericpath.isfile`
++    catches ``(OSError, ValueError)`` and returns False, so a path the operating system
++    cannot even be asked about is an answer, not an exception. `_directory_listing` catches
++    the same pair for the same reason, and the two inputs that prove this is not theoretical
++    are in that function's comment.
++
++    Two parties can see the difference, and both are named rather than argued away:
++
++    * Anything that creates a file in a search-path directory *during* a run. The listing
++      exists to answer "could a file of this name be here at all", and it now answers that
++      once per directory instead of once per question. Note the weaker form of this
++      premise is already shipped and unconditional: the `lru_cache` on this function has
++      no invalidation inside a run either, so a run in which the filesystem changes under
++      module resolution is already unsupported. What is new is that the staleness now
++      reaches paths never queried before.
++    * A caller who clears this function's cache *without* going through
++      `AstroidManager.clear_cache`. That is the supported route and it calls
++      `clear_directory_listings` alongside `cache_clear`; a direct
++      ``cached_os_path_isfile.cache_clear()`` now clears one of the two.
++
++    The rejection is only sound where "absent from the listing" implies "absent from the
++    filesystem", and there are two separate ways a filesystem breaks that implication.
++    Both are narrowed rather than argued away, and both are paid for only on the rejection
++    path:
++
++    * *Case.* On macOS a query for ``app.py`` is satisfied by an entry named ``App.py``,
++      so rejecting on the exact set alone would answer False where stock answers True.
++      The rejection therefore also requires the case-folded name to be absent, which is a
++      necessary condition under either filesystem semantics.
++    * *Unicode normalisation.* HFS+ stores decomposed names and APFS compares
++      normalisation-insensitively, so an accented name written in NFC is opened by its NFD
++      spelling and vice versa. Set membership compares code points and cannot see that,
++      and case folding does not repair it -- the two spellings differ before any folding.
++      A non-ASCII ``base`` therefore falls through to `os.path.isfile` rather than being
++      rejected. An ASCII name needs no such guard: canonical equivalence never relates an
++      ASCII string to a non-ASCII one. Cost is one `str.isascii` on the calls that were
++      about to be rejected and nothing at all on the calls that fall through anyway, and
++      the syscall census is identical with and without it on this corpus, whose rejected
++      names are all ASCII (T2, S024/M004, B17; semantic cells in job
++      7ab7c2f3fd2847fa8d390ebc06e3394b include a present non-ASCII NFC file and the NFD
++      spelling of that same file, and both agree with `os.path.isfile`).
++
++    Windows, where two separators are live, is switched off entirely above.
++
++    Price, measured on these exact bytes, in process, with both arms carrying the shipped
++    `lru_cache` and the same timing bracket so that the bracket cancels, ABBA-paired within
++    one job and rotated across rounds (T2, S024/M004, B17, jobs
++    3546ca108ca34926a1088c9fe7eee0fb and 03c2ef1a038341998023eefc89b4648d), as the
++    milliseconds this function spends over a whole phase, gate on minus gate off:
++
++        startup -1.10   werkzeug -6.26   jinja2 -2.84   click -2.31
++        web     -4.81   rich     -4.53   click-ext -2.38      seven-phase sum -24.2
++
++    Message identity under the R0801 rule is one sha per phase across every arm of those
++    jobs. An earlier reading of -7.54 ms on web compared two *different* sandbox jobs whose
++    spread exceeded the effect and is superseded by the paired -4.81 ms above; the gain is
++    real and it is smaller than the unpaired reading said. The stack this belongs to is
++    still below this team's own whole-command band, though not below the judge's floor;
++    it is a stack member, not a standalone claim.
++
++    An earlier, more convenient form of this gate -- `os.fspath`, `os.path.split`, a probe
++    counter and a listing threshold -- spent 19.9 ms of Python to save 16.7 ms of syscalls,
++    a net loss of 3.2 ms (job bba8ea40523e48c89c9a11028147018f). It is recorded here
++    because the arithmetic that predicted a gain for it (count x syscall cost) is the same
++    arithmetic that predicts a gain for this one, and only one of the two is true. The
++    machinery below is what is left after everything that cost more than it saved was
++    removed: one `rpartition`, one `dict.get`, one set test.
++
++    Revert is the single `return os.path.isfile(path)` this function used to be.
++    """
++    if _ONE_PATH_SEPARATOR and type(path) is str:
++        directory, sep, base = path.rpartition("/")
++        if sep and base:
++            listing = _DIRECTORY_LISTINGS.get(directory, _NO_LISTING_YET)
++            if listing is _NO_LISTING_YET:
++                listing = _directory_listing(directory)
++            if (
++                listing is not None
++                and base not in listing[0]
++                and base.lower() not in listing[1]
++                # Ordered last: only a call that is about to be rejected pays for it.
++                # A non-ASCII name can be equal-on-disk to a differently normalised
++                # listing entry, and set membership cannot see that. Such a name falls
++                # through to `os.path.isfile` instead of being rejected.
++                and base.isascii()
++            ):
++                return False
+     return os.path.isfile(path)
+ 
+ 

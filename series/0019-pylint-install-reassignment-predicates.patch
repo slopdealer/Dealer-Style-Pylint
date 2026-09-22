@@ -1,0 +1,171 @@
+Subject: [PATCH 19/58] pylint: install namespace-first reassignment checks after discovery
+
+Mechanism: Add the inherited reassignment helper as its own inert module and install
+it after checker/plugin discovery, matching the promoted runtime tree.
+
+Necessary condition: a namespace entry satisfying the original line/scope conditions is a
+positive witness; nested-scope interiors cannot contribute same-scope matches.
+Absence falls back to scope-identity-pruned descent, never a negative cache.
+
+Measured effect: S007: 138,390 corpus queries over 249 files plus 26 adversarial forms,
+zero disagreements; M003 composite screen +0.6554% (2/2). S016 removal
+-0.9956% (0/6). S018 explicit installation is lifecycle maintenance, with
+no isolated speed claim.
+
+Assumptions and limits: normal namespace reachability; detached namespace entries are a known
+BASE limitation. Importing the helper is inert; installation happens only at
+the checker-discovery lifecycle boundary. Existing isinstance semantics remain.
+
+Contract: this patch claims only the necessary condition and assumptions
+above. Its measured effect is not additive unless the cited evidence says so.
+
+Evidence: /opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/knowledge/S007.md
+Evidence: /opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/knowledge/S015.md
+Evidence: /opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/knowledge/S018.md
+
+---
+diff -ruN --strip-trailing-cr a/pylint/pylint/checkers/__init__.py b/pylint/pylint/checkers/__init__.py
+--- a/pylint/pylint/checkers/__init__.py
++++ b/pylint/pylint/checkers/__init__.py
+@@ -128,7 +128,12 @@
+ def initialize(linter: PyLinter) -> None:
+     """Initialize linter with checkers in this package."""
+     register_plugins(linter, __path__[0])
++    # _b24_reassign is imported by register_plugins above, but its import is
++    # deliberately inert.  Install only after all checker modules have been
++    # discovered, at the lifecycle boundary that owns this mechanism.
++    from pylint.checkers import _b24_reassign
+ 
++    _b24_reassign.install()
+ 
+ __all__ = [
+     "BaseChecker",
+diff -ruN --strip-trailing-cr a/pylint/pylint/checkers/_b24_reassign.py b/pylint/pylint/checkers/_b24_reassign.py
+--- a/pylint/pylint/checkers/_b24_reassign.py
++++ b/pylint/pylint/checkers/_b24_reassign.py
+@@ -0,0 +1,125 @@
++# Licensed under the GPL: https://www.gnu.org/licenses/old-licenses/gpl-2.0.html
++"""T2/S007 M003 joint-candidate integration (builder-1 B24, lead).
++
++Namespace-first fast path for the two reassignment predicates in
++:mod:`pylint.checkers.utils`, with the fallback descent pruned by scope identity.
++
++Background (team findings, this match):
++  * The original ``_is_reassigned_relative_to_current`` answers a scope-local
++    existence question by walking the *entire* scope subtree
++    (``node_scope.nodes_of_class((AssignName, ClassDef, FunctionDef))``) and
++    then discarding out-of-scope matches.  On rich the descent enters 70,896
++    subtree nodes to return 24 matches (B24 job 87e52e94...); B10 measured
++    entered_orig 608,248 / entered_pruned 121,901 over 392 calls.
++  * B23's V2b (located scan restricted to the exact candidate class set, then
++    fall back to the full descent) measured 0 disagreements over 46 synthetic
++    pairs plus 249 corpus files (~138k queries).
++  * B23's V5_prune_by_scope (recurse into a child iff ``child.scope() is
++    node_scope``, still yielding the definition node itself) measured 0
++    disagreements over the same surface.  Class-keyed pruning is refuted
++    (V4: 500 disagreements), because ``_is_node_in_same_scope`` accepts a
++    ClassDef/FunctionDef whose parent is in the queried scope.
++
++Soundness contract kept here:
++  * the fast path only ever returns ``True``, and only for a namespace entry
++    that is itself one of the three accepted candidate classes and passes the
++    same name, strict line-number and ``_is_node_in_same_scope`` filters the
++    descent applies;
++  * every other outcome falls back to a descent that yields the *same*
++    candidate set (scope-identity pruning only skips nested-scope interiors,
++    which ``_is_node_in_same_scope`` rejects anyway);
++  * the strict ``<``/``>`` comparisons, the ``None`` lineno handling and the
++    boolean-only return are unchanged.
++"""
++
++from __future__ import annotations
++
++from collections.abc import Iterator
++
++from astroid import nodes
++
++from pylint.checkers import utils
++
++_CANDIDATE_CLASSES = (nodes.AssignName, nodes.ClassDef, nodes.FunctionDef)
++
++def _same_scope_candidates(scope: nodes.LocalsDictNodeNG) -> Iterator[nodes.NodeNG]:
++    """Yield the descent's candidate set, skipping nested-scope interiors.
++
++    A nested definition node is both a scope boundary and a candidate, so it is
++    yielded and its interior is not entered.  Recursion follows scope identity,
++    never node class.
++    """
++    stack = list(scope.get_children())
++    while stack:
++        node = stack.pop()
++        if isinstance(node, _CANDIDATE_CLASSES):
++            yield node
++        if node.scope() is scope:
++            stack.extend(node.get_children())
++
++
++def _local_first_match(node: nodes.NodeNG, varname: str, before: bool) -> bool:
++    """True only if the namespace itself witnesses the descent's True answer."""
++    node_scope = node.scope()
++    node_lineno = node.lineno
++    if node_lineno is None:
++        return False
++    for candidate in node_scope.locals.get(varname, ()):
++        if not isinstance(candidate, _CANDIDATE_CLASSES):
++            continue
++        if candidate.lineno is None:
++            continue
++        if before:
++            if candidate.lineno < node_lineno and utils._is_node_in_same_scope(
++                candidate, node_scope
++            ):
++                return True
++        elif candidate.lineno > node_lineno and utils._is_node_in_same_scope(
++            candidate, node_scope
++        ):
++            return True
++    return False
++
++
++def _descent(node: nodes.NodeNG, varname: str, before: bool) -> bool:
++    node_scope = node.scope()
++    node_lineno = node.lineno
++    if node_lineno is None:
++        return False
++    for candidate in _same_scope_candidates(node_scope):
++        if candidate.name == varname and candidate.lineno is not None:
++            if before:
++                if candidate.lineno < node_lineno and utils._is_node_in_same_scope(
++                    candidate, node_scope
++                ):
++                    return True
++            elif candidate.lineno > node_lineno and utils._is_node_in_same_scope(
++                candidate, node_scope
++            ):
++                return True
++    return False
++
++
++def _reassigned(node: nodes.NodeNG, varname: str, before: bool) -> bool:
++    if _local_first_match(node, varname, before):
++        return True
++    return _descent(node, varname, before)
++
++
++def is_reassigned_before_current(node: nodes.NodeNG, varname: str) -> bool:
++    return _reassigned(node, varname, True)
++
++
++def is_reassigned_after_current(node: nodes.NodeNG, varname: str) -> bool:
++    return _reassigned(node, varname, False)
++
++
++def install() -> None:
++    """Install the optimized predicates into the checker utility module."""
++    # Callers resolve these through the ``pylint.checkers.utils`` module object
++    # (base/name_checker/checker.py:543-544, variables.py:1651), so rebinding
++    # the module attributes is the whole integration; the 85,572-byte
++    # utils.py is not rewritten.  Keep this explicit because checker package
++    # registration imports every module in this directory.
++    utils.is_reassigned_before_current = is_reassigned_before_current
++    utils.is_reassigned_after_current = is_reassigned_after_current

@@ -1,0 +1,112 @@
+Subject: [PATCH 12/58] astroid: defer empty constraint snapshots and skip empty all calls
+
+Mechanism: Avoid allocating an empty constraint set until observed; omit all()
+generator machinery only for an exact empty set and verified native all.
+
+Necessary condition: an exact empty constraint set contains no callbacks. Recheck the live
+all/set factories at the points where inference can have changed them.
+
+Measured effect: S022 M004 composite versus S021: +0.9719%, 6/6 paired wins,
+90% interval [+0.855, +1.020]. This component has no isolated
+official estimate; the grouped result must not be added to other gains.
+The earlier optional-group comparison was +0.6248/+0.3883% against its
+repair-only control; its median +0.5065% is not an incumbent attribution.
+
+Assumptions and limits: exact native container admission and preserved custom-factory fallback;
+callbacks can retain snapshots, so the lazy branch materializes when needed.
+
+Contract: this patch claims only the necessary condition and assumptions
+above. Its measured effect is not additive unless the cited evidence says so.
+
+Evidence: /opt/zkgolf/corpus/Leagues/scouts/S022-END/ASTRA-FINDINGS.md
+
+---
+diff -ruN --strip-trailing-cr a/astroid/astroid/bases.py b/astroid/astroid/bases.py
+--- a/astroid/astroid/bases.py
++++ b/astroid/astroid/bases.py
+@@ -8,9 +8,12 @@
+ 
+ from __future__ import annotations
+ 
++import builtins
+ import collections
+ import collections.abc
++from builtins import all as _builtin_all
+ from collections.abc import Iterable, Iterator
++from types import BuiltinFunctionType
+ from typing import TYPE_CHECKING, Any, Literal
+ 
+ from astroid import decorators, nodes
+@@ -39,6 +42,21 @@
+     from astroid.constraint import Constraint
+ 
+ 
++_builtin_type = ().__class__.__class__
++
++
++# Only the immutable builtin all can make an empty constraint check redundant.
++# Keep the fallback even if builtins were customized before this module loaded.
++if not (
++    _builtin_type(_builtin_all) is BuiltinFunctionType
++    and _builtin_all.__name__ == "all"
++    and _builtin_all.__self__ is builtins
++):
++    _builtin_all = _builtin_type.__base__()
++_builtin_set = {None}.__class__
++_builtin_dict = {}.__class__
++
++
+ PROPERTIES = {"builtins.property", "abc.abstractproperty", "functools.cached_property"}
+ # enum.property was added in Python 3.11
+ if PY311_PLUS:
+@@ -178,12 +196,48 @@
+             continue
+         context.lookupname = stmt._infer_name(frame, name)
+         try:
+-            stmt_constraints: set[Constraint] = set()
++            if set is _builtin_set:
++                # Releasing the previous snapshot may change constraints.
++                stmt_constraints = None
++                if _builtin_type(constraints) is _builtin_dict and not constraints:
++                    for inf in stmt.infer(context=context):
++                        if (
++                            stmt_constraints is None
++                            and all is _builtin_all
++                        ):
++                            yield inf
++                            inferred = True
++                            continue
++                        # A custom callback can observe and retain this snapshot.
++                        if stmt_constraints is None:
++                            stmt_constraints = _builtin_set()
++                        if (
++                            all is _builtin_all
++                            and _builtin_type(stmt_constraints) is _builtin_set
++                            and not stmt_constraints
++                        ) or all(
++                            constraint.satisfied_by(inf, context)
++                            for constraint in stmt_constraints
++                        ):
++                            yield inf
++                            inferred = True
++                        else:
++                            constraint_failed = True
++                    continue
++                stmt_constraints = _builtin_set()
++            else:
++                stmt_constraints = set()
+             for constraint_stmt, potential_constraints in constraints.items():
+                 if not constraint_stmt.parent_of(stmt):
+                     stmt_constraints.update(potential_constraints)
+             for inf in stmt.infer(context=context):
+-                if all(
++                # An exact empty set has no constraint callbacks. Recheck here:
++                # inference may mutate the set or replace the global all/set.
++                if (
++                    all is _builtin_all
++                    and _builtin_type(stmt_constraints) is _builtin_set
++                    and not stmt_constraints
++                ) or all(
+                     constraint.satisfied_by(inf, context)
+                     for constraint in stmt_constraints
+                 ):

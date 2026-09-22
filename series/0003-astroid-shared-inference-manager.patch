@@ -1,0 +1,52 @@
+Subject: [PATCH 03/58] astroid: read the live inference limit through one Borg manager
+
+Mechanism: Retain one module-level AstroidManager instead of constructing an alias of
+its shared state at each inference miss.
+
+Necessary condition: all native managers share Borg state; max_inferable_values is still read
+on every miss, so changing the limit remains visible.
+
+Measured effect: S005 T4 M003 composite screen +1.091% (2/2); the digest says a fresh
+promotion succeeded but does not supply its numeric confirmation fields.
+The live-manager contribution is not isolated.
+The primary S005 controller-facts receipt records confirmation +0.7726%
+(8/8) versus incumbent, RSS growth 0.1239%; this confirms the
+historical composite, not this isolated base component.
+
+Assumptions and limits: native Borg initialization and no replacement of the module manager
+class with a factory that has observable per-construction effects.
+
+Contract: this patch claims only the necessary condition and assumptions
+above. Its measured effect is not additive unless the cited evidence says so.
+
+Evidence: /opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/knowledge/S005.md
+Evidence: /opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/knowledge/S005.controller-facts.json
+
+---
+diff -ruN --strip-trailing-cr a/astroid/astroid/nodes/node_ng.py b/astroid/astroid/nodes/node_ng.py
+--- a/astroid/astroid/nodes/node_ng.py
++++ b/astroid/astroid/nodes/node_ng.py
+@@ -43,6 +43,14 @@
+     FrameType = nodes.FunctionDef | nodes.Module | nodes.ClassDef | nodes.Lambda
+ 
+ 
++# AstroidManager uses the Borg pattern: every instance aliases the very same
++# class-level state, so caching one instance here removes a full
++# ``AstroidManager.__init__`` (object allocation plus the aliasing assignments)
++# from every inference miss while keeping the inference limit a live read of
++# the shared class-level state.
++_MANAGER = AstroidManager()
++
++
+ # Types for 'NodeNG.nodes_of_class()'
+ _NodesT = TypeVar("_NodesT", bound="NodeNG")
+ _NodesT2 = TypeVar("_NodesT2", bound="NodeNG")
+@@ -156,7 +164,7 @@
+ 
+         # Limit inference amount to help with performance issues with
+         # exponentially exploding possible results.
+-        limit = AstroidManager().max_inferable_values
++        limit = _MANAGER.max_inferable_values
+         for i, result in enumerate(self._infer(context=context)):
+             if i >= limit or (context.nodes_inferred > context.max_inferred):
+                 results.append(util.Uninferable)

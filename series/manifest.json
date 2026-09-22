@@ -1,0 +1,366 @@
+{
+  "pins": {
+    "astroid": "b5051ff170e8fbe46ff217d21c837898a4209c04",
+    "pylint": "68f02810f61f79a1342b0286be804514706259ea"
+  },
+  "target": "integration-hardening/tree (incumbents/S025 plus patch.diff)",
+  "s025_prefix_patch_count": 57,
+  "integration_hardening_patch_sha256": "2b361d722b4cf87389765be8f5f54c4f9103179afc34f228e3812c7b076de167",
+  "normalization": "CRLF to LF for Python runtime contents; packaging assets preserved",
+  "s025_files": {
+    "astroid/astroid/bases.py": {
+      "before": "257e12f0b368ee99f4ae32cb12c784857430432b61d53198d46c5f3bf9f5c592",
+      "after": "5282c3cbbfac9202b94725b11a5a4614dd983307077ff3b2f249eba754004be4"
+    },
+    "astroid/astroid/brain/brain_builtin_inference.py": {
+      "before": "846483efb3b7c8bde05f1f971cd3054dafb20d8b98316d687a01b0df89ee9b34",
+      "after": "fa0716dfe0e53bb106d4baa81ba551fb8f90cf109a7e7e90e9e31cd342acf205"
+    },
+    "astroid/astroid/brain/brain_namedtuple_enum.py": {
+      "before": "2907496f63142fee7c67ebb3a08d26c4d3395b33e01157213aad9e724a6a99a0",
+      "after": "3e0fcff32087b8f409a8ec8856c4fe37092fb81e3b9a43b3de77f1300598ed0c"
+    },
+    "astroid/astroid/brain/brain_typing.py": {
+      "before": "9664a58c49479aa44dea9505e0c666c617897afd655b2217edf4d997a84757db",
+      "after": "b35c1edd8d9c6196caeb9a1a8561de5532e960b0898f6a074a43fd0844742a79"
+    },
+    "astroid/astroid/builder.py": {
+      "before": "42089e51728d70719abc08322dc571c8d91c54af775643ec887e455049579e13",
+      "after": "09a37027b903fcd63b12a1e96b6b7280f7a5636b5ff5c72d87085a86cd5994f1"
+    },
+    "astroid/astroid/context.py": {
+      "before": "db92995acb863ad1c77af65b6101681431732dd6c99fea29c90de45adb916e93",
+      "after": "e4acf7272c5aa17c6a15d15fd03734e18254e186900527394162ae2af1b8a5c3"
+    },
+    "astroid/astroid/decorators.py": {
+      "before": "2860ef58eb2b0574feb386c738aab8dd5fd7a6f1673b9d29615055065556baa3",
+      "after": "e95ef6d3e11e69ae0cc7270ee4048b3b04d800319c305e55edf159263bb9f099"
+    },
+    "astroid/astroid/manager.py": {
+      "before": "18e475592c3f8f7f0ee129ebb43723603bc8e8873bd86b3fa9db9296f65e5460",
+      "after": "c3d217fec33af2a07a5ccc914e2884ba74ea91c4e5f803847cd1404922e60a7a"
+    },
+    "astroid/astroid/modutils.py": {
+      "before": "939fa518a96730cd89c073495294094f1637ca08f422218bfd7af3265760c2f5",
+      "after": "01a27b352e8a3c274674b5e4358e68ff9469076c6076032b6a91706c7bee2be8"
+    },
+    "astroid/astroid/nodes/_base_nodes.py": {
+      "before": "dd4df4ec534fc06dc838b2b5a64826808d9496f8eceb4b271428701603251aa3",
+      "after": "fa9326289e0c1b85341dd81c9f05104e5c85254278facd1f95e12113643997dd"
+    },
+    "astroid/astroid/nodes/node_classes.py": {
+      "before": "1f82d6dcfcd0f09972f60a3faa8b50b990ca8d74f54657a5adc2ed4e0d955fcc",
+      "after": "208523533db9c162c278f06d85379b9d9727c5e57e7b17f6e2bf8d8b7d230f15"
+    },
+    "astroid/astroid/nodes/node_ng.py": {
+      "before": "146dc8251b5cb91175c197b9beb6da4ce96ba6f6ce41e9ac129c6c0b4a4a67b7",
+      "after": "67f91c1948cf3fe3c887680a2e9f11169649b94b5f0ba555eac24cbbffa84613"
+    },
+    "astroid/astroid/nodes/scoped_nodes/scoped_nodes.py": {
+      "before": "d28a26bd18858f164ceeddc449c260603fed64e6f049483167c6d7b6439d1c80",
+      "after": "f34f04a963acb5478b3ad95968d3c2d50443f8fa92f95ae474959dc575c198e7"
+    },
+    "astroid/astroid/rebuilder.py": {
+      "before": "d4aa14548e43173b219d913241049608bb53b4cebd8204aab4ec5a55ea4ac074",
+      "after": "a0f32ddefbdbbdaaff8cfa100abb8914299d9fddbe384ed0c16dabf9e22c8642"
+    },
+    "astroid/astroid/transforms.py": {
+      "before": "00045f480898550e8095edf750e1249f49fe42302027dc48dc765e9d17858ac0",
+      "after": "f64eec4123f92d400f0e8f664c88de2dc77876ad532a68e34c6b99dba2dcea49"
+    },
+    "pylint/pylint/__init__.py": {
+      "before": "aca14c14b4a402a4489e744179561be3f1c9e5a769712b533d6ff323b1ae55a6",
+      "after": "f5e512ae527bf46163ccd1ad8d7b71d15e0dced6520d379b4116f24187c71a05"
+    },
+    "pylint/pylint/__main__.py": {
+      "before": "75dfc81f55f36abbc59d825e63642a858a4d01c3d21d7ea76c0e29f0925dc30a",
+      "after": "84b81408ad84d364a3c36ebd125813244df267f745ce77ff6774bf82f35e6f31"
+    },
+    "pylint/pylint/checkers/__init__.py": {
+      "before": "d927a0f3b7b00d87cbdd6406568d1a3eb94cac0961b1a7ef1d676a2af0a4e9bc",
+      "after": "1a50e8c2fb3761d4cd1268c6238c96756bff15b8594a3cbf8320a9dfc637e017"
+    },
+    "pylint/pylint/checkers/_b24_reassign.py": {
+      "before": null,
+      "after": "858198ea9c9a9a8c15a600622c15086de75e5fde7f2ed5b10b0c451c4366fa65"
+    },
+    "pylint/pylint/checkers/base/basic_checker.py": {
+      "before": "f62e9c1a54fd2f871b87abbb30df3d7af2a24445758010a363368eeb1e13abae",
+      "after": "8560ae47fab83f74d2c23528716b76b3040333bf64a860af6f0286eed773d5c6"
+    },
+    "pylint/pylint/checkers/base/basic_error_checker.py": {
+      "before": "a49d995c48bef6b0be61bf081cb1638537d223eb37de87cb396bf40221062989",
+      "after": "a4281a7c11145950cac67c3da8350f526a0f782b0bb3337e172c1adb29ad78ef"
+    },
+    "pylint/pylint/checkers/base/function_checker.py": {
+      "before": "b4966ad06ecfb4030ee495e3c090841c25148c0129a8fb462d883f5b7bf77805",
+      "after": "fa75f7545751feb1fd8a8762b07056fe9e1e35f1c1235b5b6c3d7266366f367d"
+    },
+    "pylint/pylint/checkers/classes/special_methods_checker.py": {
+      "before": "b24f598bf28ef4081d3e2e24665b62e642a1b12ec400d527f771f395da7b3b25",
+      "after": "568a78fe6cb04f22bfd8256662f739c28363d2909d41e05d7ed5171c81b7d49e"
+    },
+    "pylint/pylint/checkers/format.py": {
+      "before": "abce99d06fb27408625c4b3cc24cb991556ba3b7e5d321c50ea3c79fdb30b981",
+      "after": "e22433ebc26fbc43e4c5f3a45b40465fb0b40c6758c7a52118d1dcf79896fedc"
+    },
+    "pylint/pylint/checkers/method_args.py": {
+      "before": "f3c74a74502fb38c3911b5f516199eb8e056896128b46b183c1b43b601333f5f",
+      "after": "7a8e2d5b3a0dffb54979250471ab8267a70059d37ca35ccc623b07cf00d8d58c"
+    },
+    "pylint/pylint/checkers/misc.py": {
+      "before": "261c286e7e8a158fdd61d26e7392dc740f0a73fcf27eae9b2367850548612ee4",
+      "after": "08ed1dfa7896abc351f2f625262dada76758816e7771f604eff647788d1566f8"
+    },
+    "pylint/pylint/checkers/modified_iterating_checker.py": {
+      "before": "054b75b064541a7e2429346760ced632e84f99ee7c47bf77245ba790eecaf3da",
+      "after": "9fe13ec27ee9aa85e7f56bd59896c6113748cd91f830d2138aea373f3c68ea71"
+    },
+    "pylint/pylint/checkers/nested_min_max.py": {
+      "before": "d52295e1104f6a54f4351240e99268390b19389864c67eb0659bccea7c40b1ba",
+      "after": "723a49c559c1006816ba59e772ace21dd149121de6e69185d628ba2bd7a6b377"
+    },
+    "pylint/pylint/checkers/refactoring/refactoring_checker.py": {
+      "before": "781cb3e3f38c682eedbb8128b12485ddd251541e8cd8bf278b1ee03499c82f85",
+      "after": "ab4931309027e67187d9dd51acbf660ce8f351d77c825e3d84899918c19da90f"
+    },
+    "pylint/pylint/checkers/stdlib.py": {
+      "before": "7f33e678a25cee83d008b51354a93a09c2158b7f00a7b6cd8b006bc7318e7306",
+      "after": "a163043b31fbc63a056e24fb5cecb6d66c84daafb37aa34af059f4f2c231aea0"
+    },
+    "pylint/pylint/checkers/unicode.py": {
+      "before": "e14d000700318d0a14dc993b91b74b66e1fbcd88dc54969f2fc0266eefb893a6",
+      "after": "c6ff88967803082cc306107df10ed7749044134cb9cd990546a6e1180cb1f06c"
+    },
+    "pylint/pylint/checkers/variables.py": {
+      "before": "2d926611e952d41f1453ec23e07eb2818965337058d2793ecb644870bf4c24e6",
+      "after": "18d62993b92245d318eb63965adf56e323335856ffb28b70c7301b7865c07c28"
+    },
+    "pylint/pylint/lint/message_state_handler.py": {
+      "before": "7a6014500a8b43a21d18053227be68b5121c31bf2c69e0502bb6180d6acd5707",
+      "after": "2a8472bca6f35000eee49e9279cacd78db5fe0f591bd71dacae3349014c66e91"
+    },
+    "pylint/pylint/lint/pylinter.py": {
+      "before": "ee674d33dadaf90fe311de43ff77c8bcc9543abd78583d8f7b4a5ab1af4b0c9c",
+      "after": "f980acc8aa5f3f99d77127d21dd70cf2784e78e9585f83c94c2e688309c99a77"
+    },
+    "pylint/pylint/lint/run.py": {
+      "before": "4565a06ce1b859909fed794e9c509508bef8a8b40d44d20afb4ded944ad8a80e",
+      "after": "5cb99181fd7d516535121c62565e82d5e38e1e65e78c2a30804df9d577279a71"
+    }
+  },
+  "files": {
+    "astroid/astroid/bases.py": {
+      "before": "257e12f0b368ee99f4ae32cb12c784857430432b61d53198d46c5f3bf9f5c592",
+      "after": "5282c3cbbfac9202b94725b11a5a4614dd983307077ff3b2f249eba754004be4"
+    },
+    "astroid/astroid/brain/brain_builtin_inference.py": {
+      "before": "846483efb3b7c8bde05f1f971cd3054dafb20d8b98316d687a01b0df89ee9b34",
+      "after": "fa0716dfe0e53bb106d4baa81ba551fb8f90cf109a7e7e90e9e31cd342acf205"
+    },
+    "astroid/astroid/brain/brain_namedtuple_enum.py": {
+      "before": "2907496f63142fee7c67ebb3a08d26c4d3395b33e01157213aad9e724a6a99a0",
+      "after": "3e0fcff32087b8f409a8ec8856c4fe37092fb81e3b9a43b3de77f1300598ed0c"
+    },
+    "astroid/astroid/brain/brain_typing.py": {
+      "before": "9664a58c49479aa44dea9505e0c666c617897afd655b2217edf4d997a84757db",
+      "after": "b35c1edd8d9c6196caeb9a1a8561de5532e960b0898f6a074a43fd0844742a79"
+    },
+    "astroid/astroid/builder.py": {
+      "before": "42089e51728d70719abc08322dc571c8d91c54af775643ec887e455049579e13",
+      "after": "09a37027b903fcd63b12a1e96b6b7280f7a5636b5ff5c72d87085a86cd5994f1"
+    },
+    "astroid/astroid/context.py": {
+      "before": "db92995acb863ad1c77af65b6101681431732dd6c99fea29c90de45adb916e93",
+      "after": "e4acf7272c5aa17c6a15d15fd03734e18254e186900527394162ae2af1b8a5c3"
+    },
+    "astroid/astroid/decorators.py": {
+      "before": "2860ef58eb2b0574feb386c738aab8dd5fd7a6f1673b9d29615055065556baa3",
+      "after": "e95ef6d3e11e69ae0cc7270ee4048b3b04d800319c305e55edf159263bb9f099"
+    },
+    "astroid/astroid/manager.py": {
+      "before": "18e475592c3f8f7f0ee129ebb43723603bc8e8873bd86b3fa9db9296f65e5460",
+      "after": "c3d217fec33af2a07a5ccc914e2884ba74ea91c4e5f803847cd1404922e60a7a"
+    },
+    "astroid/astroid/modutils.py": {
+      "before": "939fa518a96730cd89c073495294094f1637ca08f422218bfd7af3265760c2f5",
+      "after": "01a27b352e8a3c274674b5e4358e68ff9469076c6076032b6a91706c7bee2be8"
+    },
+    "astroid/astroid/nodes/_base_nodes.py": {
+      "before": "dd4df4ec534fc06dc838b2b5a64826808d9496f8eceb4b271428701603251aa3",
+      "after": "fa9326289e0c1b85341dd81c9f05104e5c85254278facd1f95e12113643997dd"
+    },
+    "astroid/astroid/nodes/node_classes.py": {
+      "before": "1f82d6dcfcd0f09972f60a3faa8b50b990ca8d74f54657a5adc2ed4e0d955fcc",
+      "after": "208523533db9c162c278f06d85379b9d9727c5e57e7b17f6e2bf8d8b7d230f15"
+    },
+    "astroid/astroid/nodes/node_ng.py": {
+      "before": "146dc8251b5cb91175c197b9beb6da4ce96ba6f6ce41e9ac129c6c0b4a4a67b7",
+      "after": "67f91c1948cf3fe3c887680a2e9f11169649b94b5f0ba555eac24cbbffa84613"
+    },
+    "astroid/astroid/nodes/scoped_nodes/scoped_nodes.py": {
+      "before": "d28a26bd18858f164ceeddc449c260603fed64e6f049483167c6d7b6439d1c80",
+      "after": "f34f04a963acb5478b3ad95968d3c2d50443f8fa92f95ae474959dc575c198e7"
+    },
+    "astroid/astroid/rebuilder.py": {
+      "before": "d4aa14548e43173b219d913241049608bb53b4cebd8204aab4ec5a55ea4ac074",
+      "after": "a0f32ddefbdbbdaaff8cfa100abb8914299d9fddbe384ed0c16dabf9e22c8642"
+    },
+    "astroid/astroid/transforms.py": {
+      "before": "00045f480898550e8095edf750e1249f49fe42302027dc48dc765e9d17858ac0",
+      "after": "f64eec4123f92d400f0e8f664c88de2dc77876ad532a68e34c6b99dba2dcea49"
+    },
+    "pylint/pylint/__init__.py": {
+      "before": "aca14c14b4a402a4489e744179561be3f1c9e5a769712b533d6ff323b1ae55a6",
+      "after": "3d14227bba5ee3f59e77d444b714c5ccb766eaca63359c7d5eed21e2497730b3"
+    },
+    "pylint/pylint/__main__.py": {
+      "before": "75dfc81f55f36abbc59d825e63642a858a4d01c3d21d7ea76c0e29f0925dc30a",
+      "after": "8ad350b38dcd7492c70164730e6c3339acdf01120cff20c5a01ecd3caa807903"
+    },
+    "pylint/pylint/_console.py": {
+      "before": null,
+      "after": "f5e635208b52ac79694f11935925894a4b0df4786adf09e1fa7c8d20911a3880"
+    },
+    "pylint/pylint/_fast_exit.py": {
+      "before": null,
+      "after": "838a49bc3809ecde6a18ac7cdcf469c677eeeb784e32893d577e895cd9f7ac87"
+    },
+    "pylint/pylint/checkers/__init__.py": {
+      "before": "d927a0f3b7b00d87cbdd6406568d1a3eb94cac0961b1a7ef1d676a2af0a4e9bc",
+      "after": "1a50e8c2fb3761d4cd1268c6238c96756bff15b8594a3cbf8320a9dfc637e017"
+    },
+    "pylint/pylint/checkers/_b24_reassign.py": {
+      "before": null,
+      "after": "858198ea9c9a9a8c15a600622c15086de75e5fde7f2ed5b10b0c451c4366fa65"
+    },
+    "pylint/pylint/checkers/base/basic_checker.py": {
+      "before": "f62e9c1a54fd2f871b87abbb30df3d7af2a24445758010a363368eeb1e13abae",
+      "after": "8560ae47fab83f74d2c23528716b76b3040333bf64a860af6f0286eed773d5c6"
+    },
+    "pylint/pylint/checkers/base/basic_error_checker.py": {
+      "before": "a49d995c48bef6b0be61bf081cb1638537d223eb37de87cb396bf40221062989",
+      "after": "a4281a7c11145950cac67c3da8350f526a0f782b0bb3337e172c1adb29ad78ef"
+    },
+    "pylint/pylint/checkers/base/function_checker.py": {
+      "before": "b4966ad06ecfb4030ee495e3c090841c25148c0129a8fb462d883f5b7bf77805",
+      "after": "fa75f7545751feb1fd8a8762b07056fe9e1e35f1c1235b5b6c3d7266366f367d"
+    },
+    "pylint/pylint/checkers/classes/special_methods_checker.py": {
+      "before": "b24f598bf28ef4081d3e2e24665b62e642a1b12ec400d527f771f395da7b3b25",
+      "after": "568a78fe6cb04f22bfd8256662f739c28363d2909d41e05d7ed5171c81b7d49e"
+    },
+    "pylint/pylint/checkers/format.py": {
+      "before": "abce99d06fb27408625c4b3cc24cb991556ba3b7e5d321c50ea3c79fdb30b981",
+      "after": "e22433ebc26fbc43e4c5f3a45b40465fb0b40c6758c7a52118d1dcf79896fedc"
+    },
+    "pylint/pylint/checkers/method_args.py": {
+      "before": "f3c74a74502fb38c3911b5f516199eb8e056896128b46b183c1b43b601333f5f",
+      "after": "7a8e2d5b3a0dffb54979250471ab8267a70059d37ca35ccc623b07cf00d8d58c"
+    },
+    "pylint/pylint/checkers/misc.py": {
+      "before": "261c286e7e8a158fdd61d26e7392dc740f0a73fcf27eae9b2367850548612ee4",
+      "after": "08ed1dfa7896abc351f2f625262dada76758816e7771f604eff647788d1566f8"
+    },
+    "pylint/pylint/checkers/modified_iterating_checker.py": {
+      "before": "054b75b064541a7e2429346760ced632e84f99ee7c47bf77245ba790eecaf3da",
+      "after": "9fe13ec27ee9aa85e7f56bd59896c6113748cd91f830d2138aea373f3c68ea71"
+    },
+    "pylint/pylint/checkers/nested_min_max.py": {
+      "before": "d52295e1104f6a54f4351240e99268390b19389864c67eb0659bccea7c40b1ba",
+      "after": "723a49c559c1006816ba59e772ace21dd149121de6e69185d628ba2bd7a6b377"
+    },
+    "pylint/pylint/checkers/refactoring/refactoring_checker.py": {
+      "before": "781cb3e3f38c682eedbb8128b12485ddd251541e8cd8bf278b1ee03499c82f85",
+      "after": "ab4931309027e67187d9dd51acbf660ce8f351d77c825e3d84899918c19da90f"
+    },
+    "pylint/pylint/checkers/stdlib.py": {
+      "before": "7f33e678a25cee83d008b51354a93a09c2158b7f00a7b6cd8b006bc7318e7306",
+      "after": "a163043b31fbc63a056e24fb5cecb6d66c84daafb37aa34af059f4f2c231aea0"
+    },
+    "pylint/pylint/checkers/unicode.py": {
+      "before": "e14d000700318d0a14dc993b91b74b66e1fbcd88dc54969f2fc0266eefb893a6",
+      "after": "c6ff88967803082cc306107df10ed7749044134cb9cd990546a6e1180cb1f06c"
+    },
+    "pylint/pylint/checkers/variables.py": {
+      "before": "2d926611e952d41f1453ec23e07eb2818965337058d2793ecb644870bf4c24e6",
+      "after": "18d62993b92245d318eb63965adf56e323335856ffb28b70c7301b7865c07c28"
+    },
+    "pylint/pylint/lint/base_options.py": {
+      "before": "3396e7385ccdd30397a1da809dd4f85c7b8ab71525e75aa812cb5c24ce935f8f",
+      "after": "f0e64309a136a52db6667bc6d3d0369e6110393bf5a7093a09ebf37f8e5be8a5"
+    },
+    "pylint/pylint/lint/message_state_handler.py": {
+      "before": "7a6014500a8b43a21d18053227be68b5121c31bf2c69e0502bb6180d6acd5707",
+      "after": "2a8472bca6f35000eee49e9279cacd78db5fe0f591bd71dacae3349014c66e91"
+    },
+    "pylint/pylint/lint/pylinter.py": {
+      "before": "ee674d33dadaf90fe311de43ff77c8bcc9543abd78583d8f7b4a5ab1af4b0c9c",
+      "after": "f980acc8aa5f3f99d77127d21dd70cf2784e78e9585f83c94c2e688309c99a77"
+    },
+    "pylint/pylint/lint/run.py": {
+      "before": "4565a06ce1b859909fed794e9c509508bef8a8b40d44d20afb4ded944ad8a80e",
+      "after": "d754830aaff8dcad71c48e46c4183bebf8e74350e913dddcc0c900128411113a"
+    }
+  },
+  "patches": {
+    "0001-astroid-source-position.patch": "e468cdac07e2b35ee3bb89c071cae522a157de08f67a43526fb12b4f6fd61848",
+    "0002-astroid-direct-node-construction.patch": "4714d640896d648363c9d3600a3f4250fbd893e8206de5e126f9aefa208edec3",
+    "0003-astroid-shared-inference-manager.patch": "b9806520fb9f136ecc46dd4aa7e053272e7ef33db4470bd63cf1f33cf9345855",
+    "0004-astroid-lexical-self-owner.patch": "9d2fd8a98ed612d37bc1f153608b4447f9aac38003978f93728b3198210ae83f",
+    "0005-astroid-inference-cache-attribute.patch": "1e9f5cc25cf130a1913df6e3f7fcc2b28c8a56e0d39a05a460c1cd532cc57920",
+    "0006-pylint-deprecated-attribute-masks.patch": "aea85d0fcc7b45c24ec9b437d0cca3d046f7fcdf8be34e13a63e0e07a0b6ba19",
+    "0007-astroid-call-dispatch-index.patch": "ef4cfbd16de374af2e22c17537de9d63b3a8478d579e8f95653f25f7f3e54062",
+    "0008-pylint-namespace-first-local-assignment.patch": "95ff4c928ba4785d0a64479381b55c76e9f45ae9c52045cf22d370fa0b02484a",
+    "0009-astroid-release-rebuilder-state.patch": "4a386e6e0b9567058d38bba860f33bfbe45f0bff79d4088b0851c1d6c3e74b66",
+    "0010-astroid-tuple-traversal.patch": "a71bc0815ca224355eaf57fad6928e5cbb40bb070dfc54d935b772ff01f9380a",
+    "0011-astroid-native-path-restore.patch": "4785eb27495ff29db597122bcbc9be3fbac68c17264727e59ff42cd8b9246caa",
+    "0012-astroid-empty-constraints.patch": "3bc7355e271d987a19cfdec0b62be8125fae4c871c1a259a22ba1f4f3c2f6713",
+    "0013-astroid-inference-result-storage.patch": "332fe104e33343e1c0e101ad097daeab5557bf2105436e29217b52e73f4eabe1",
+    "0014-astroid-lazy-duplicate-set.patch": "3fc3ee5ab869e09bcc4f7234b931ae2989e6dbfc4e0088c82ebfcc037f35bb49",
+    "0015-astroid-namedtuple-rendering.patch": "e1a1e396fda06db1eeee92e350d86c550d49054b4cb5769baccce6ba478b7602",
+    "0016-astroid-builtin-predicate-layout.patch": "9883c26115f6eb3d2ffde4857bbd4968218944dc5a0fa453c97e840709726ef5",
+    "0017-astroid-root-loop.patch": "fbec41cfc5aec940a5ede70bcc518ff21e5e79e87fa13b626ee5878905552c1e",
+    "0018-astroid-metaclass-seen-set.patch": "d19f7313e78478e94cb26d65c8927ed2a4c301cdc9bd8ea949e6ce41f52232f4",
+    "0019-pylint-install-reassignment-predicates.patch": "11f6db8fa0c049b0f9f887ba875e1362f4d58b425ff752565029e25e9710ad26",
+    "0020-pylint-scalar-defaults.patch": "70cf644ec42c2a5cea08517e146846450d7408e88b3966f60ca9d2a35a2708b4",
+    "0021-pylint-protocol-return-inference.patch": "87055d05cb9e86af3c89340042b517e2a8e28650f126531b519f531f442fce9e",
+    "0022-pylint-timeout-callsite.patch": "7bb1bcf4c105bebac8480ecf3ffa5396bdfd319fe5b0419f8d8b0e28caf889d5",
+    "0023-pylint-modified-iteration-hoists.patch": "de4d93050c242eb48758d3c66bec8c5694c664d66b9130489a49ac54bf41020c",
+    "0024-pylint-nested-min-max.patch": "2f68e0d881be811de17dcf357f1970006c8f9fb00a2c3fa6edd042307f3c49d7",
+    "0025-pylint-list-literal-render.patch": "599a8677002637dade6d3e09642ccc8c010014d491b13188881dc3e732ea2692",
+    "0026-pylint-index-error-receiver.patch": "69670b730c7a8e6443560928b1bd51342517ee35a201af7cd2c030c574395102",
+    "0027-pylint-release-tokens.patch": "731b53b96ead3843b372d04b615e3ab9660449659423de006b9b4f7117669ad6",
+    "0028-astroid-inline-path-restore-construction.patch": "d8cff7601ca2351628c344293f13e5b597d3855dd57745e0841a1ae91829f15a",
+    "0029-astroid-restore-assignattr-queue-order.patch": "11040b2797e4b853340d632249208ec3a85740c643ca680ddab3c8879ec7154f",
+    "0030-astroid-record-rare-module-nodes.patch": "d4f2670db1cbd32d89dfc00748ee6e9dfff445ca882c48f979b1bd996f09dc71",
+    "0031-astroid-skip-statement-free-graft-scans.patch": "68e101ffd8a3a94f6692dd0a96708c7478b8b928380475c4901fca4ca4321679",
+    "0032-pylint-use-rare-node-bits-in-function-exit.patch": "dbcf68991308f347bd5237e1873cf9b7c4c2cc2638cb0feee151613a5a1879c1",
+    "0033-astroid-memoize-exception-subclass-decision.patch": "7d238f78e57ac2aa5aba92452b5087c5548ae1e9b6e2261642ad9fe3628ef5a6",
+    "0034-astroid-guard-lexical-self-inference-tips.patch": "185801f880b36137146b5fc9f5caa1b53a675c06b7267fdfb0c228f55217469b",
+    "0035-astroid-prefilter-class-qualified-names.patch": "b0189a4950361a9506109c8fcdd1c0d907906910a4b1c63ee7850074a743859f",
+    "0036-astroid-advance-generation-for-in-place-transforms.patch": "37b7cb2fd584bf37bc98e1935a527118c3e9752750f5ff59ad58a64b4344a7af",
+    "0037-astroid-memoize-context-free-mro.patch": "2a0fdb3a5bcc229ee86b1ad4c601d446f8c900a7f2bfc48c2f3c2cabc7a864a9",
+    "0038-astroid-serve-mro-memo-inside-recursion.patch": "f8d8480beed1e02c29fa2c64bc11c0236a323d170de1f7f33bafcdf8f3dbce76",
+    "0039-astroid-advance-generation-for-in-body-typing-tips.patch": "96c8bed7b451b9d39e4afbc65738ed2e7f5b55c9979a69ff98569b899c8a3f78",
+    "0040-astroid-refuse-chain-dependent-mro-stores.patch": "1f7edbb25e566cdbdedb594e637b739aff66c2d0992785129ca1f464fbfe8f53",
+    "0041-pylint-prefilter-bidirectional-unicode-lines.patch": "054d3f965f02611f5a1333d21cc93131e2bcb79ffdc189ec74c5a83b50116a9f",
+    "0042-pylint-skip-unused-compare-inference.patch": "85ba4dde213ade5c84d2c408765958952d7f71c1789c273852e074484a1c9159",
+    "0043-astroid-cache-sibling-package-test.patch": "7effe9c4b6a6bec1e885370d9bb0f03bbeccbc27182f82982b50b4e5776f01ac",
+    "0044-pylint-skip-empty-encoding-checks.patch": "dc371de54fba64be85ede2b826f99213eaf1e77ea779bb6eb4f26db44f3e9edf",
+    "0045-pylint-prefilter-unicode-whole-buffer.patch": "0f19edba744b9e16187fd250c6591a8a9e9bf4ad6e601376846f8e463f940dd7",
+    "0046-pylint-reuse-token-wrapper.patch": "ad531f469411d33c269f42ee2e32aa6124b7280dae07ce09944044db71f05ae3",
+    "0047-pylint-gate-trailing-comma-check.patch": "dda71195a7a4f0722d3ea7325936734f3bc23a4bf5836a804aaaf3d12b966082",
+    "0048-pylint-remove-dead-format-line-list.patch": "700ee432bf3ec5d1f1eada6f13affd79d53bf3563e115098b0f9a0e350485326",
+    "0049-astroid-reject-missing-directory-entries.patch": "d0ed6691bc68ca398a513cfbeb1b50f01e2e7852a62bfa20518c31b2fd6ae7aa",
+    "0050-pylint-hoist-fixme-option-read.patch": "c42378b094ae0971c5bb3d3a1a12f79a259a19ba3a4c2d0264646752b0c804fb",
+    "0051-pylint-bind-pragma-token-constants.patch": "29bc168afe8973c62b5720bdc223397db8b254336d7ee84beb463b2caf4ebe41",
+    "0052-pylint-close-owned-reporter-files.patch": "ee5186ef8550fbf0e6059f14ba1f3e3413870033c1b6efe63a5fecfe83dabc9c",
+    "0053-astroid-retain-only-derived-line-positions.patch": "8291654dd0025aac09eb8745cd906078af7b73b5c5f508859289291d05d432cb",
+    "0054-pylint-index-trailing-comma-scan.patch": "49b5158a7a520f41099d82c1fca26bfbe44bce53715a94b784c9219f75344a99",
+    "0055-pylint-memoize-string-annotation-names.patch": "7de0f72a18b52e7e3bc10d9083dd170b89d1f547fff34315ac02416ba2f96dfd",
+    "0056-pylint-pace-young-generation-collection.patch": "3cd2f0585cd57a6b035e0a4b610bbafee40bcfc7700661e8abc06b3d4fcea2a2",
+    "0057-pylint-fast-exit-owned-module-command.patch": "58a7524f70e8183469dc041b73dedb0ad8df5428e9cc300ab00639cad25d7ea0",
+    "0058-pylint-harden-process-tuning-controls.patch": "e1de7a379d91679b4e50e542d18214e85b94a7c3d1d1126b78cc1350375738f5"
+  }
+}

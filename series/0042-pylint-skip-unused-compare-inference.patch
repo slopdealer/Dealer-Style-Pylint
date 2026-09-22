@@ -1,0 +1,51 @@
+Subject: [PATCH 42/58] pylint: skip Compare inference whose value has no consumer
+
+Mechanism: Set inferred to None for an exact untipped Compare at the constant-test checker site where the inferred value cannot drive either diagnostic.
+
+Necessary condition: under this guard Compare inference yields only Const or Uninferable, while the only reader acts on other const_nodes members; explicit tips and subclasses are declined.
+
+Measured effect: The corrected estimate is about 22 ms on werkzeug, not the withdrawn 89 ms. Audits covered 2,611 nodes over four phases with zero consumer-visible divergences.
+
+Assumptions and limits: the observed Compare._infer yield set is a versioned Astroid-internal contract; exact type and _explicit_inference guards preserve extensions.
+
+Contract: this patch claims only the necessary condition and assumptions
+above. Its measured effect is not additive unless the cited evidence says so.
+
+Evidence: /opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/T4/S023/M004/candidate-team/LEDGER.md
+
+---
+diff -ruN --strip-trailing-cr a/pylint/pylint/checkers/base/basic_checker.py b/pylint/pylint/checkers/base/basic_checker.py
+--- a/pylint/pylint/checkers/base/basic_checker.py
++++ b/pylint/pylint/checkers/base/basic_checker.py
+@@ -341,7 +341,30 @@
+         inferred = None
+         emit = isinstance(test, (nodes.Const, *structs, *const_nodes))
+         maybe_generator_call = None
+-        if not isinstance(test, except_nodes):
++        if type(test) is nodes.Compare and test._explicit_inference is None:
++            # The inferred value of a Compare is never read below. ``inferred``
++            # has exactly one reader in this method -- the ``elif isinstance(
++            # inferred, const_nodes)`` arm -- and ``emit`` is False for a
++            # Compare, since it is in neither ``Const``, ``structs`` nor
++            # ``const_nodes``, so that arm is reached and is the whole of what
++            # this skip has to preserve. ``Compare`` is absent from
++            # ``except_nodes``, which is why stock infers it here at all; but
++            # ``Compare._infer`` (``astroid/nodes/node_classes.py``) yields
++            # exactly one ``Const`` or ``Uninferable``, neither of which is in
++            # ``const_nodes``, so that arm cannot fire either way; and the
++            # ``isinstance(test, nodes.Name)`` branch cannot fire for a Compare.
++            #
++            # The yield-type claim is measured, not only annotated: an audit of
++            # every corpus ``Compare`` reaching this guard read back exactly
++            # {Const, Uninferable} and zero ``const_nodes`` results -- 2,018
++            # nodes over click/jinja2/web, job 7d7e5257e36046c88afe7267b7cd083e,
++            # and 593/593 on werkzeug, job a2491811ec264e11b0568c012a953c79.
++            #
++            # Exact type, not ``isinstance``: a subclass may infer to something
++            # else. A registered inference tip replaces what inferring this node
++            # produces, so this structural skip tests ``_explicit_inference``.
++            inferred = None
++        elif not isinstance(test, except_nodes):
+             inferred = utils.safe_infer(test)
+             if isinstance(inferred, util.UninferableBase) and isinstance(
+                 test, nodes.Name

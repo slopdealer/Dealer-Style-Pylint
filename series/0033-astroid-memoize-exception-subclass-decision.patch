@@ -1,0 +1,112 @@
+Subject: [PATCH 33/58] astroid: memoize the exception-subclass decision by tree generation
+
+Mechanism: Keep the boolean extracted by instantiate_class from a C3 linearisation, keyed to the structural generation, while still returning a fresh Instance each time.
+
+Necessary condition: instantiate_class takes no context and consumes only whether an ancestor name is an exception base; a generation change invalidates that derived fact.
+
+Measured effect: S023 observed 1,196 hits from 1,692 calls with 218 stale reads correctly rejected. With the later MRO memo present its in-situ value was +0.043% of web; that interaction means it must not be added to the MRO result.
+
+Assumptions and limits: fresh returned object identity is preserved; cache validity relies on the structural generation mechanisms added in the following patches.
+
+Contract: this patch claims only the necessary condition and assumptions
+above. Its measured effect is not additive unless the cited evidence says so.
+
+Evidence: /opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/T4/S023/M001/candidate-team/FACTORING.md
+Evidence: /opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/T4/S023/M003/candidate-team/FACTORING-TABLE.md
+
+---
+diff -ruN --strip-trailing-cr a/astroid/astroid/context.py b/astroid/astroid/context.py
+--- a/astroid/astroid/context.py
++++ b/astroid/astroid/context.py
+@@ -21,9 +21,27 @@
+ 
+ _INFERENCE_CACHE: _InferenceCache = {}
+ 
++# Advanced whenever astroid already admits that cached answers about the tree
++# may be stale: both transform-replacement sites in ``transforms._transform``
++# and ``AstroidManager.clear_cache`` route through ``_invalidate_cache``.
++# A derived structural fact kept on a node (see ``ClassDef._is_exception_subclass``)
++# records the generation it was computed in and is recomputed once this counter
++# has moved. That is the invalidation the earlier ancestors/MRO memos lacked:
++# they were keyed by class/context/epoch and went stale under in-place
++# transforms precisely because no epoch advanced here.
++_STRUCTURE_GENERATION = 0
++
++
++def _structure_generation() -> int:
++    """Current structural generation; see ``_STRUCTURE_GENERATION``."""
++    return _STRUCTURE_GENERATION
++
+ 
+ def _invalidate_cache() -> None:
++    global _STRUCTURE_GENERATION
++
+     _INFERENCE_CACHE.clear()
++    _STRUCTURE_GENERATION += 1
+ 
+ 
+ class InferenceContext:
+diff -ruN --strip-trailing-cr a/astroid/astroid/nodes/scoped_nodes/scoped_nodes.py b/astroid/astroid/nodes/scoped_nodes/scoped_nodes.py
+--- a/astroid/astroid/nodes/scoped_nodes/scoped_nodes.py
++++ b/astroid/astroid/nodes/scoped_nodes/scoped_nodes.py
+@@ -25,6 +25,7 @@
+     InferenceContext,
+     _PathRestore,
+     _restore_context_type,
++    _structure_generation,
+     _restore_path_native,
+     bind_context_to_node,
+     copy_context,
+@@ -2353,6 +2354,18 @@
+             return values
+         raise AttributeInferenceError(target=self, attribute=name, context=context)
+ 
++    _is_exception_subclass: tuple[int, bool] | None = None
++    """Whether this class linearises to an exception base class.
++
++    Stored as ``(structural generation, answer)``. Class attribute, so unvisited
++    nodes cost no instance storage; the pair is written to the instance the
++    first time ``instantiate_class`` asks for it. The generation makes the
++    answer self-invalidating: any transform replacement, and any manager cache
++    clear, advances it and forces a recomputation. Without that the memo would
++    carry the same in-place-transform staleness that retired the earlier
++    ancestors/MRO memos.
++    """
++
+     def instantiate_class(self) -> bases.Instance:
+         """Get an :class:`~astroid.Instance` of the :class:`ClassDef` node.
+ 
+@@ -2360,12 +2373,27 @@
+         """
+         from astroid import objects  # pylint: disable=import-outside-toplevel
+ 
+-        try:
+-            if any(cls.name in EXCEPTION_BASE_CLASSES for cls in self.mro()):
+-                # Subclasses of exceptions can be exception instances
+-                return objects.ExceptionInstance(self)
+-        except MroError:
+-            pass
++        # ``mro()`` is recomputed from scratch on every call, and this method
++        # takes no arguments and no context: the only thing it extracts from the
++        # linearisation is one boolean, with a raised MroError meaning False.
++        # That boolean is a pure function of the node for a stable base graph,
++        # so it is kept; the returned Instance/ExceptionInstance is still
++        # constructed fresh on every call, so object identity is unchanged.
++        generation = _structure_generation()
++        cached = self._is_exception_subclass
++        if cached is not None and cached[0] == generation:
++            is_exception = cached[1]
++        else:
++            try:
++                is_exception = any(
++                    cls.name in EXCEPTION_BASE_CLASSES for cls in self.mro()
++                )
++            except MroError:
++                is_exception = False
++            self._is_exception_subclass = (generation, is_exception)
++        if is_exception:
++            # Subclasses of exceptions can be exception instances
++            return objects.ExceptionInstance(self)
+         return bases.Instance(self)
+ 
+     def getattr(

@@ -1,0 +1,84 @@
+Subject: [PATCH 54/58] pylint: scan trailing-comma context by index
+
+Mechanism: Replace islice/reversed slice construction with forward and backward list indices over the same token sequence.
+
+Necessary condition: the decision depends only on token order around the comma; indexed scans visit the same tokens with the same stopping conditions without discarded prefix/slice objects.
+
+Measured effect: S025’s +2.8429% confirmed composite includes this L2 family but does not isolate it. The equivalence witness covered 249 files and 30,446 comma tokens with zero differences.
+
+Assumptions and limits: tokens remains the same list for the call; token type/start fields are side-effect-free.
+
+Contract: this patch claims only the necessary condition and assumptions
+above. Its measured effect is not additive unless the cited evidence says so.
+
+Evidence: /opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/TA/S025/M001/experiments-B02/INTEGRATION-LEDGER.md
+
+---
+diff -ruN --strip-trailing-cr a/pylint/pylint/checkers/refactoring/refactoring_checker.py b/pylint/pylint/checkers/refactoring/refactoring_checker.py
+--- a/pylint/pylint/checkers/refactoring/refactoring_checker.py
++++ b/pylint/pylint/checkers/refactoring/refactoring_checker.py
+@@ -177,6 +177,9 @@
+     )
+ 
+ 
++_TRAILING_COMMA_EXPECTED = frozenset({"return", "yield"})
++
++
+ def _is_trailing_comma(tokens: list[tokenize.TokenInfo], index: int) -> bool:
+     """Check if the given token is a trailing comma.
+ 
+@@ -189,12 +192,13 @@
+     token = tokens[index]
+     if token.exact_type != tokenize.COMMA:
+         return False
+-    # Must have remaining tokens on the same line such as NEWLINE
+-    left_tokens = itertools.islice(tokens, index + 1, None)
+-
++    # Indexing begins at ``index + 1``. ``islice`` over a list first discards
++    # the prefix, although the remaining-token tests below are unchanged.
++    line = token.start[0]
+     more_tokens_on_line = False
+-    for remaining_token in left_tokens:
+-        if remaining_token.start[0] == token.start[0]:
++    for remaining_index in range(index + 1, len(tokens)):
++        remaining_token = tokens[remaining_index]
++        if remaining_token.start[0] == line:
+             more_tokens_on_line = True
+             # If one of the remaining same line tokens is not NEWLINE or COMMENT
+             # the comma is not trailing.
+@@ -204,20 +208,21 @@
+     if not more_tokens_on_line:
+         return False
+ 
+-    def get_curline_index_start() -> int:
+-        """Get the index denoting the start of the current line."""
+-        for subindex, token in enumerate(reversed(tokens[:index])):
+-            # See Lib/tokenize.py and Lib/token.py in cpython for more info
+-            if token.type == tokenize.NEWLINE:
+-                return index - subindex
+-        return 0
+-
+-    curline_start = get_curline_index_start()
+-    expected_tokens = {"return", "yield"}
+-    return any(
+-        "=" in prevtoken.string or prevtoken.string in expected_tokens
+-        for prevtoken in tokens[curline_start:index]
+-    )
++    curline_start = 0
++    for previous_index in range(index - 1, -1, -1):
++        # See Lib/tokenize.py and Lib/token.py in CPython for more information.
++        if tokens[previous_index].type == tokenize.NEWLINE:
++            curline_start = previous_index + 1
++            break
++
++    for previous_index in range(curline_start, index):
++        previous_string = tokens[previous_index].string
++        if (
++            "=" in previous_string
++            or previous_string in _TRAILING_COMMA_EXPECTED
++        ):
++            return True
++    return False
+ 
+ 
+ def _is_inside_context_manager(node: nodes.Call) -> bool:

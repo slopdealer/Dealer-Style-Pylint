@@ -1,0 +1,403 @@
+{
+  "checks": {
+    "all_exit_codes_equal": true,
+    "all_json2_message_fields_equal_after_only_r0801_rule": true,
+    "all_json2_statistics_equal": true,
+    "all_normalized_hashes_reproduced": true,
+    "all_stderr_empty": true,
+    "stored_hashes_reproduced": true
+  },
+  "counts": {
+    "installed_stock_comparisons": 42,
+    "raw_json_different_but_canonical_equal": 24,
+    "raw_json_equal_to_stock": 18,
+    "raw_process_outputs": 63
+  },
+  "status": "pass",
+  "versions": {
+    "3.11": {
+      "click": {
+        "installed": {
+          "console": {
+            "all_message_fields_equal_after_r0801_rule": true,
+            "exit_code_equal": true,
+            "raw_json_equal": false,
+            "statistics_equal": true
+          },
+          "module": {
+            "all_message_fields_equal_after_r0801_rule": true,
+            "exit_code_equal": true,
+            "raw_json_equal": true,
+            "statistics_equal": true
+          }
+        },
+        "stock_exit_code": 30,
+        "stock_messages": 480
+      },
+      "click-ext": {
+        "installed": {
+          "console": {
+            "all_message_fields_equal_after_r0801_rule": true,
+            "exit_code_equal": true,
+            "raw_json_equal": false,
+            "statistics_equal": true
+          },
+          "module": {
+            "all_message_fields_equal_after_r0801_rule": true,
+            "exit_code_equal": true,
+            "raw_json_equal": true,
+            "statistics_equal": true
+          }
+        },
+        "stock_exit_code": 30,
+        "stock_messages": 830
+      },
+      "jinja2": {
+        "installed": {
+          "console": {
+            "all_message_fields_equal_after_r0801_rule": true,
+            "exit_code_equal": true,
+            "raw_json_equal": false,
+            "statistics_equal": true
+          },
+          "module": {
+            "all_message_fields_equal_after_r0801_rule": true,
+            "exit_code_equal": true,
+            "raw_json_equal": false,
+            "statistics_equal": true
+          }
+        },
+        "stock_exit_code": 30,
+        "stock_messages": 653
+      },
+      "rich": {
+        "installed": {
+          "console": {
+            "all_message_fields_equal_after_r0801_rule": true,
+            "exit_code_equal": true,
+            "raw_json_equal": true,
+            "statistics_equal": true
+          },
+          "module": {
+            "all_message_fields_equal_after_r0801_rule": true,
+            "exit_code_equal": true,
+            "raw_json_equal": false,
+            "statistics_equal": true
+          }
+        },
+        "stock_exit_code": 30,
+        "stock_messages": 1470
+      },
+      "startup": {
+        "installed": {
+          "console": {
+            "all_message_fields_equal_after_r0801_rule": true,
+            "exit_code_equal": true,
+            "raw_json_equal": true,
+            "statistics_equal": true
+          },
+          "module": {
+            "all_message_fields_equal_after_r0801_rule": true,
+            "exit_code_equal": true,
+            "raw_json_equal": true,
+            "statistics_equal": true
+          }
+        },
+        "stock_exit_code": 16,
+        "stock_messages": 42
+      },
+      "web": {
+        "installed": {
+          "console": {
+            "all_message_fields_equal_after_r0801_rule": true,
+            "exit_code_equal": true,
+            "raw_json_equal": false,
+            "statistics_equal": true
+          },
+          "module": {
+            "all_message_fields_equal_after_r0801_rule": true,
+            "exit_code_equal": true,
+            "raw_json_equal": false,
+            "statistics_equal": true
+          }
+        },
+        "stock_exit_code": 30,
+        "stock_messages": 1059
+      },
+      "werkzeug": {
+        "installed": {
+          "console": {
+            "all_message_fields_equal_after_r0801_rule": true,
+            "exit_code_equal": true,
+            "raw_json_equal": false,
+            "statistics_equal": true
+          },
+          "module": {
+            "all_message_fields_equal_after_r0801_rule": true,
+            "exit_code_equal": true,
+            "raw_json_equal": false,
+            "statistics_equal": true
+          }
+        },
+        "stock_exit_code": 30,
+        "stock_messages": 823
+      }
+    },
+    "3.13": {
+      "click": {
+        "installed": {
+          "console": {
+            "all_message_fields_equal_after_r0801_rule": true,
+            "exit_code_equal": true,
+            "raw_json_equal": true,
+            "statistics_equal": true
+          },
+          "module": {
+            "all_message_fields_equal_after_r0801_rule": true,
+            "exit_code_equal": true,
+            "raw_json_equal": false,
+            "statistics_equal": true
+          }
+        },
+        "stock_exit_code": 30,
+        "stock_messages": 485
+      },
+      "click-ext": {
+        "installed": {
+          "console": {
+            "all_message_fields_equal_after_r0801_rule": true,
+            "exit_code_equal": true,
+            "raw_json_equal": true,
+            "statistics_equal": true
+          },
+          "module": {
+            "all_message_fields_equal_after_r0801_rule": true,
+            "exit_code_equal": true,
+            "raw_json_equal": true,
+            "statistics_equal": true
+          }
+        },
+        "stock_exit_code": 30,
+        "stock_messages": 834
+      },
+      "jinja2": {
+        "installed": {
+          "console": {
+            "all_message_fields_equal_after_r0801_rule": true,
+            "exit_code_equal": true,
+            "raw_json_equal": true,
+            "statistics_equal": true
+          },
+          "module": {
+            "all_message_fields_equal_after_r0801_rule": true,
+            "exit_code_equal": true,
+            "raw_json_equal": false,
+            "statistics_equal": true
+          }
+        },
+        "stock_exit_code": 30,
+        "stock_messages": 653
+      },
+      "rich": {
+        "installed": {
+          "console": {
+            "all_message_fields_equal_after_r0801_rule": true,
+            "exit_code_equal": true,
+            "raw_json_equal": false,
+            "statistics_equal": true
+          },
+          "module": {
+            "all_message_fields_equal_after_r0801_rule": true,
+            "exit_code_equal": true,
+            "raw_json_equal": false,
+            "statistics_equal": true
+          }
+        },
+        "stock_exit_code": 30,
+        "stock_messages": 1470
+      },
+      "startup": {
+        "installed": {
+          "console": {
+            "all_message_fields_equal_after_r0801_rule": true,
+            "exit_code_equal": true,
+            "raw_json_equal": true,
+            "statistics_equal": true
+          },
+          "module": {
+            "all_message_fields_equal_after_r0801_rule": true,
+            "exit_code_equal": true,
+            "raw_json_equal": true,
+            "statistics_equal": true
+          }
+        },
+        "stock_exit_code": 16,
+        "stock_messages": 42
+      },
+      "web": {
+        "installed": {
+          "console": {
+            "all_message_fields_equal_after_r0801_rule": true,
+            "exit_code_equal": true,
+            "raw_json_equal": false,
+            "statistics_equal": true
+          },
+          "module": {
+            "all_message_fields_equal_after_r0801_rule": true,
+            "exit_code_equal": true,
+            "raw_json_equal": false,
+            "statistics_equal": true
+          }
+        },
+        "stock_exit_code": 30,
+        "stock_messages": 1076
+      },
+      "werkzeug": {
+        "installed": {
+          "console": {
+            "all_message_fields_equal_after_r0801_rule": true,
+            "exit_code_equal": true,
+            "raw_json_equal": false,
+            "statistics_equal": true
+          },
+          "module": {
+            "all_message_fields_equal_after_r0801_rule": true,
+            "exit_code_equal": true,
+            "raw_json_equal": false,
+            "statistics_equal": true
+          }
+        },
+        "stock_exit_code": 30,
+        "stock_messages": 825
+      }
+    },
+    "3.14": {
+      "click": {
+        "installed": {
+          "console": {
+            "all_message_fields_equal_after_r0801_rule": true,
+            "exit_code_equal": true,
+            "raw_json_equal": false,
+            "statistics_equal": true
+          },
+          "module": {
+            "all_message_fields_equal_after_r0801_rule": true,
+            "exit_code_equal": true,
+            "raw_json_equal": true,
+            "statistics_equal": true
+          }
+        },
+        "stock_exit_code": 30,
+        "stock_messages": 485
+      },
+      "click-ext": {
+        "installed": {
+          "console": {
+            "all_message_fields_equal_after_r0801_rule": true,
+            "exit_code_equal": true,
+            "raw_json_equal": true,
+            "statistics_equal": true
+          },
+          "module": {
+            "all_message_fields_equal_after_r0801_rule": true,
+            "exit_code_equal": true,
+            "raw_json_equal": true,
+            "statistics_equal": true
+          }
+        },
+        "stock_exit_code": 30,
+        "stock_messages": 834
+      },
+      "jinja2": {
+        "installed": {
+          "console": {
+            "all_message_fields_equal_after_r0801_rule": true,
+            "exit_code_equal": true,
+            "raw_json_equal": true,
+            "statistics_equal": true
+          },
+          "module": {
+            "all_message_fields_equal_after_r0801_rule": true,
+            "exit_code_equal": true,
+            "raw_json_equal": false,
+            "statistics_equal": true
+          }
+        },
+        "stock_exit_code": 30,
+        "stock_messages": 648
+      },
+      "rich": {
+        "installed": {
+          "console": {
+            "all_message_fields_equal_after_r0801_rule": true,
+            "exit_code_equal": true,
+            "raw_json_equal": true,
+            "statistics_equal": true
+          },
+          "module": {
+            "all_message_fields_equal_after_r0801_rule": true,
+            "exit_code_equal": true,
+            "raw_json_equal": false,
+            "statistics_equal": true
+          }
+        },
+        "stock_exit_code": 30,
+        "stock_messages": 1470
+      },
+      "startup": {
+        "installed": {
+          "console": {
+            "all_message_fields_equal_after_r0801_rule": true,
+            "exit_code_equal": true,
+            "raw_json_equal": true,
+            "statistics_equal": true
+          },
+          "module": {
+            "all_message_fields_equal_after_r0801_rule": true,
+            "exit_code_equal": true,
+            "raw_json_equal": true,
+            "statistics_equal": true
+          }
+        },
+        "stock_exit_code": 16,
+        "stock_messages": 42
+      },
+      "web": {
+        "installed": {
+          "console": {
+            "all_message_fields_equal_after_r0801_rule": true,
+            "exit_code_equal": true,
+            "raw_json_equal": false,
+            "statistics_equal": true
+          },
+          "module": {
+            "all_message_fields_equal_after_r0801_rule": true,
+            "exit_code_equal": true,
+            "raw_json_equal": false,
+            "statistics_equal": true
+          }
+        },
+        "stock_exit_code": 30,
+        "stock_messages": 1076
+      },
+      "werkzeug": {
+        "installed": {
+          "console": {
+            "all_message_fields_equal_after_r0801_rule": true,
+            "exit_code_equal": true,
+            "raw_json_equal": false,
+            "statistics_equal": true
+          },
+          "module": {
+            "all_message_fields_equal_after_r0801_rule": true,
+            "exit_code_equal": true,
+            "raw_json_equal": false,
+            "statistics_equal": true
+          }
+        },
+        "stock_exit_code": 30,
+        "stock_messages": 825
+      }
+    }
+  }
+}

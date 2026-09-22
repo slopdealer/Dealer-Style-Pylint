@@ -1,0 +1,37 @@
+Subject: [PATCH 17/58] astroid: unroll the root-parent loop without coalescing reads
+
+Mechanism: Perform two ordinary parent-chain loop steps per outer iteration.
+
+Necessary condition: each parent read and truth test remains in the original order; the
+second step executes only if its own parent truth test succeeds.
+
+Measured effect: S022 M004 composite versus S021: +0.9719%, 6/6 paired wins,
+90% interval [+0.855, +1.020]. This component has no isolated
+official estimate; the grouped result must not be added to other gains.
+
+Assumptions and limits: no parent memo or merged descriptor access; existing acyclic-chain
+assumptions and Module assertion are unchanged.
+
+Contract: this patch claims only the necessary condition and assumptions
+above. Its measured effect is not additive unless the cited evidence says so.
+
+Evidence: /opt/zkgolf/corpus/Leagues/scouts/S022-END/ASTRA-FINDINGS.md
+
+---
+diff -ruN --strip-trailing-cr a/astroid/astroid/nodes/node_ng.py b/astroid/astroid/nodes/node_ng.py
+--- a/astroid/astroid/nodes/node_ng.py
++++ b/astroid/astroid/nodes/node_ng.py
+@@ -372,8 +372,13 @@
+             assert isinstance(self, nodes.Module)
+             return self
+ 
++        # Unroll two steps without combining reads: parent descriptors and
++        # truth tests can change the chain between observations.
+         while parent.parent:
+             parent = parent.parent
++            if not parent.parent:
++                break
++            parent = parent.parent
+         assert isinstance(parent, nodes.Module)
+         return parent
+ 

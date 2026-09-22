@@ -1,0 +1,53 @@
+Subject: [PATCH 20/58] pylint: skip dangerous-default inference for exact immutable scalars
+
+Mechanism: Reject exact Const nodes containing allowlisted immutable scalar types.
+
+Necessary condition: an exact scalar Const with _explicit_inference is None cannot be an
+instance of the mutable default types checked below; subclasses and tips infer.
+
+Measured effect: S020 composite +2.2089% (42/42) included the Call index. Counts were
+2,928 defaults, 2,746 admissions and 182 fallbacks; no isolated official gain.
+
+Assumptions and limits: exact node and scalar types and no explicit inference; all remaining
+defaults keep the original safe_infer path.
+
+Contract: this patch claims only the necessary condition and assumptions
+above. Its measured effect is not additive unless the cited evidence says so.
+
+Evidence: /opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/knowledge/S020.md
+
+---
+diff -ruN --strip-trailing-cr a/pylint/pylint/checkers/base/basic_checker.py b/pylint/pylint/checkers/base/basic_checker.py
+--- a/pylint/pylint/checkers/base/basic_checker.py
++++ b/pylint/pylint/checkers/base/basic_checker.py
+@@ -55,6 +55,17 @@
+         )
+     },
+ )
++DEFAULT_ARGUMENT_SCALAR_TYPES = (
++    type(None),
++    type(NotImplemented),
++    type(Ellipsis),
++    bool,
++    int,
++    float,
++    complex,
++    str,
++    bytes,
++)
+ 
+ 
+ def report_by_type_stats(
+@@ -605,6 +616,12 @@
+         self, default: nodes.NodeNG, msg_node: nodes.NodeNG
+     ) -> None:
+         """Emit dangerous-default-value if the inferred default is mutable."""
++        if (
++            type(default) is nodes.Const
++            and type(default.value) in DEFAULT_ARGUMENT_SCALAR_TYPES
++            and default._explicit_inference is None
++        ):
++            return
+         value = utils.safe_infer(default)
+         if not isinstance(value, astroid.Instance):
+             return

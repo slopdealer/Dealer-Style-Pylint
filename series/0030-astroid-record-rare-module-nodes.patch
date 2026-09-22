@@ -1,0 +1,272 @@
+Subject: [PATCH 30/58] astroid: record rare statement presence during module construction
+
+Mechanism: Record Global, Nonlocal and With presence while rebuilding a module, repair the record on transform grafts, and let checker consumers skip impossible subtree walks.
+
+Necessary condition: a completed exact Module rebuild with no recorded node of the required class cannot contain that class; hand-built/incomplete modules and grafts retain conservative scans.
+
+Measured effect: The integrated S023 witnesses found zero unsound absence claims across all seven phases. Before the statement-free follow-up, the repair scanned 25,568 graft nodes on jinja2; the checker guards retired large subtree walks but no isolated whole-command effect is claimed.
+
+Assumptions and limits: exact native node classes and grammar-shaped trees; transform replacements are rescanned, and any unreadable/incomplete record falls back to stock traversal.
+
+Contract: this patch claims only the necessary condition and assumptions
+above. Its measured effect is not additive unless the cited evidence says so.
+
+Evidence: /opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/T4/S023/M001/candidate-team/FACTORING.md
+Evidence: /opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/T4/S023/M003/candidate-team/FACTORING-TABLE.md
+
+---
+diff -ruN --strip-trailing-cr a/astroid/astroid/nodes/scoped_nodes/scoped_nodes.py b/astroid/astroid/nodes/scoped_nodes/scoped_nodes.py
+--- a/astroid/astroid/nodes/scoped_nodes/scoped_nodes.py
++++ b/astroid/astroid/nodes/scoped_nodes/scoped_nodes.py
+@@ -216,6 +216,22 @@
+     file_encoding: str | None = None
+     """The encoding of the source file."""
+ 
++    # Rare-node presence, harvested where it is free. ``rare_nodes_recorded``
++    # is set only by a TreeRebuilder pass that ran to completion over this
++    # module; every other construction path (raw_building, hand-built modules)
++    # leaves it False. A transform that grafts a replacement into a recorded
++    # module records that replacement's own rare classes into these flags
++    # (``transforms.TransformVisitor._record_grafted_rare_nodes``), so a False
++    # flag is readable as absence only when absence was actually proved.
++    # The three flags are set by the rebuilder's own ``visit_global`` /
++    # ``visit_nonlocal`` / ``_visit_with``, which are entered only for those
++    # node classes, so the bookkeeping is charged to the rare node and never to
++    # the traversal.
++    rare_nodes_recorded: bool = False
++    has_global_node: bool = False
++    has_nonlocal_node: bool = False
++    has_with_node: bool = False
++
+     special_attributes = ModuleModel()
+     """The names of special attributes that this module has."""
+ 
+diff -ruN --strip-trailing-cr a/astroid/astroid/rebuilder.py b/astroid/astroid/rebuilder.py
+--- a/astroid/astroid/rebuilder.py
++++ b/astroid/astroid/rebuilder.py
+@@ -75,6 +75,11 @@
+     ) -> None:
+         self._manager = manager
+         self._data = data.split("\n") if data else None
++        # The module this rebuilder is currently building, so the rare-node
++        # visit methods can record presence without a ``root()`` walk. Stays
++        # None for any path that never enters ``visit_module``, which leaves
++        # that module's flags unrecorded and its consumers on the full scan.
++        self._rebuilt_module: nodes.Module | None = None
+         self._global_names: list[dict[str, list[nodes.Global]]] = []
+         self._import_from_nodes: list[tuple[nodes.ImportFrom, Collection[str]]] = []
+         self._delayed_assattr: list[nodes.AssignAttr] = []
+@@ -235,10 +240,14 @@
+             path=[modpath],
+             package=package,
+         )
++        self._rebuilt_module = newnode
+         newnode.postinit(
+             [self.visit(child, newnode) for child in node.body],
+             doc_node=self.visit(doc_ast_node, newnode),
+         )
++        # Only a pass that reached this point saw every node of the module, so
++        # only then may a consumer read a False flag as proved absence.
++        newnode.rare_nodes_recorded = True
+         return newnode
+ 
+     if TYPE_CHECKING:  # noqa: C901
+@@ -1519,6 +1528,8 @@
+             end_col_offset=node.end_col_offset,
+             parent=parent,
+         )
++        if self._rebuilt_module is not None:
++            self._rebuilt_module.has_global_node = True
+         if self._global_names:  # global at the module level, no effect
+             for name in node.names:
+                 self._global_names[-1].setdefault(name, []).append(newnode)
+@@ -1779,6 +1790,8 @@
+         self, node: ast.Nonlocal, parent: nodes.NodeNG
+     ) -> nodes.Nonlocal:
+         """Visit a Nonlocal node and return a new instance of it."""
++        if self._rebuilt_module is not None:
++            self._rebuilt_module.has_nonlocal_node = True
+         return nodes.Nonlocal(
+             names=node.names,
+             lineno=node.lineno,
+@@ -2174,6 +2187,8 @@
+         node: ast.With | ast.AsyncWith,
+         parent: nodes.NodeNG,
+     ) -> _WithT:
++        if self._rebuilt_module is not None:
++            self._rebuilt_module.has_with_node = True
+         newnode = cls(
+             lineno=node.lineno,
+             col_offset=node.col_offset,
+diff -ruN --strip-trailing-cr a/astroid/astroid/transforms.py b/astroid/astroid/transforms.py
+--- a/astroid/astroid/transforms.py
++++ b/astroid/astroid/transforms.py
+@@ -18,6 +18,12 @@
+ from astroid.context import _invalidate_cache
+ from astroid.typing import SuccessfulInferenceResult, TransformFn
+ 
++# Rare statement classes whose absence from a module is worth proving once at
++# parse time; see ``Module.rare_nodes_recorded``. AsyncWith subclasses With.
++# Resolved on first use, not at import: this module is imported while
++# ``astroid.nodes`` is still initialising, so the classes do not exist yet.
++_RARE_NODE_CLASSES: tuple[type[nodes.NodeNG], ...] | None = None
++
+ if TYPE_CHECKING:
+     _SuccessfulInferenceResultT = TypeVar(
+         "_SuccessfulInferenceResultT", bound=SuccessfulInferenceResult
+@@ -286,6 +292,52 @@
+         self._call_dispatch_fallback = None
+         self._call_dispatch_version = None
+ 
++    def _record_grafted_rare_nodes(
++        node: nodes.NodeNG, replacement: nodes.NodeNG
++    ) -> None:
++        """Keep the enclosing module's rare-node record true across a graft.
++
++        A transform replacement may introduce ``Global``/``Nonlocal``/``With``
++        nodes the rebuilder never visited, which would leave a recorded module
++        claiming an absence that is no longer true. Discarding the record
++        outright is sound but throws away the proved absence for every module a
++        transform ever touches, which on this corpus is all of them.
++
++        Instead the replacement is what gets recorded. A graft can only *add*
++        nodes: dropping the old subtree can only make an absence more true, so
++        OR-ing the replacement's own rare classes into the module keeps every
++        flag conservative in the right direction. Reached only when a transform
++        actually returns a replacement, the same rare path that already clears
++        the whole inference cache.
++        """
++        global _RARE_NODE_CLASSES
++
++        root = node.root()
++        if type(root) is not nodes.Module or not root.rare_nodes_recorded:
++            return
++        if root.has_global_node and root.has_nonlocal_node and root.has_with_node:
++            # Nothing left to prove absent for this module, so the replacement
++            # has nothing to tell us and does not need scanning.
++            return
++        if _RARE_NODE_CLASSES is None:
++            _RARE_NODE_CLASSES = (nodes.Global, nodes.Nonlocal, nodes.With)
++        for found in replacement.nodes_of_class(_RARE_NODE_CLASSES):
++            if type(found) is nodes.Global:
++                root.has_global_node = True
++            elif type(found) is nodes.Nonlocal:
++                root.has_nonlocal_node = True
++            else:
++                # With and AsyncWith; ``_visit_with`` records both the same way.
++                root.has_with_node = True
++            if (
++                root.has_global_node
++                and root.has_nonlocal_node
++                and root.has_with_node
++            ):
++                break
++
++    _record_grafted_rare_nodes = staticmethod(_record_grafted_rare_nodes)
++
+     def _transform(self, node: SuccessfulInferenceResult) -> SuccessfulInferenceResult:
+         """Call matching transforms for the given node if any and return the
+         transformed node.
+@@ -349,6 +401,7 @@
+                     ret = transform_func(node)
+                     if ret is not None:
+                         _invalidate_cache()
++                        self._record_grafted_rare_nodes(node, ret)
+                         node = ret
+                     if ret.__class__ != cls:
+                         break
+@@ -372,6 +425,7 @@
+                 # expected to be a replacement for the node
+                 if ret is not None:
+                     _invalidate_cache()
++                    self._record_grafted_rare_nodes(node, ret)
+                     node = ret
+                 if ret.__class__ != cls:
+                     # Can no longer apply the rest of the transforms.
+diff -ruN --strip-trailing-cr a/pylint/pylint/checkers/base/basic_error_checker.py b/pylint/pylint/checkers/base/basic_error_checker.py
+--- a/pylint/pylint/checkers/base/basic_error_checker.py
++++ b/pylint/pylint/checkers/base/basic_error_checker.py
+@@ -374,6 +374,20 @@
+     visit_asyncfunctiondef = visit_functiondef
+ 
+     def _check_name_used_prior_global(self, node: nodes.FunctionDef) -> None:
++        # Responsible for used-prior-global-declaration, which requires a
++        # ``Global`` inside this function. A module whose rebuild recorded no
++        # ``Global`` node anywhere cannot hold one in this subtree, so the walk
++        # below has nothing to find and ``scope_globals`` would be empty. The
++        # flag is readable as absence only for a completed rebuilder pass that
++        # no transform has grafted into since.
++        root = node.root()
++        if (
++            type(root) is nodes.Module
++            and root.rare_nodes_recorded
++            and not root.has_global_node
++        ):
++            return
++
+         scope_globals = {
+             name: child
+             for child in node.nodes_of_class(nodes.Global)
+@@ -401,6 +415,17 @@
+ 
+     def _check_nonlocal_and_global(self, node: nodes.FunctionDef) -> None:
+         """Check that a name is both nonlocal and global."""
++        # The existing ``if not nonlocals: return`` below already protects the
++        # second (``Global``) walk; this protects the first one on the same
++        # necessary condition. No ``Nonlocal`` recorded for the module means
++        # none in this subtree, hence ``nonlocals`` empty, hence that return.
++        root = node.root()
++        if (
++            type(root) is nodes.Module
++            and root.rare_nodes_recorded
++            and not root.has_nonlocal_node
++        ):
++            return
+ 
+         def same_scope(current: nodes.Global | nodes.Nonlocal) -> bool:
+             return current.scope() is node
+diff -ruN --strip-trailing-cr a/pylint/pylint/checkers/base/function_checker.py b/pylint/pylint/checkers/base/function_checker.py
+--- a/pylint/pylint/checkers/base/function_checker.py
++++ b/pylint/pylint/checkers/base/function_checker.py
+@@ -45,6 +45,17 @@
+         :param node: FunctionDef node to check
+         :type node: nodes.FunctionDef
+         """
++        # A module whose rebuild recorded no ``With`` node cannot hold one in
++        # this function, so ``with_nodes`` would be empty and the walk below is
++        # re-deriving a fact settled at parse time.
++        root = node.root()
++        if (
++            type(root) is nodes.Module
++            and root.rare_nodes_recorded
++            and not root.has_with_node
++        ):
++            return
++
+         # if function does not use a Yield statement, it can't be a generator
+         with_nodes = list(node.nodes_of_class(nodes.With))
+         if not with_nodes:
+diff -ruN --strip-trailing-cr a/pylint/pylint/checkers/variables.py b/pylint/pylint/checkers/variables.py
+--- a/pylint/pylint/checkers/variables.py
++++ b/pylint/pylint/checkers/variables.py
+@@ -272,8 +272,18 @@
+     Such imports can be considered assignments if they are not globals.
+     Returns True if an import for the given name was found.
+     """
+-    if name in _flattened_scope_names(frame.nodes_of_class(nodes.Global)):
+-        return False
++    # The ``Global`` walk answers "is this name declared global in the frame".
++    # A module whose rebuild recorded no ``Global`` node has none in any frame,
++    # so the flattened set is empty and the membership test is False. Absence is
++    # readable only from a module the rebuilder walked in full.
++    root = frame.root()
++    if not (
++        type(root) is nodes.Module
++        and root.rare_nodes_recorded
++        and not root.has_global_node
++    ):
++        if name in _flattened_scope_names(frame.nodes_of_class(nodes.Global)):
++            return False
+ 
+     imports = frame.nodes_of_class((nodes.Import, nodes.ImportFrom))
+     for import_node in imports:

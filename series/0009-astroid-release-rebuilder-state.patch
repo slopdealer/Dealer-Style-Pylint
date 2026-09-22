@@ -1,0 +1,52 @@
+Subject: [PATCH 09/58] astroid: release native rebuilder state before transforms
+
+Mechanism: After delayed attributes finish, clear source-line storage and bound
+visitor cache for the exact native TreeRebuilder, then release the local binding.
+
+Necessary condition: the construction phase has no further native use of these objects;
+custom rebuilders must keep their state and are excluded by exact identity.
+
+Measured effect: S021 composite versus S020: +0.7977%, 42/42 wins, RSS saved
+1.3109%; +11.4575% versus stock. No isolated confirmation for this hunk.
+A web-only role screen read +0.5032% (1/2), 1.2548% RSS saved; not confirmation.
+
+Assumptions and limits: private native rebuilder state has no supported external lifetime
+observer; subclass cleanup remains on its existing path.
+
+Contract: this patch claims only the necessary condition and assumptions
+above. Its measured effect is not additive unless the cited evidence says so.
+
+Evidence: /opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/knowledge/S021.md
+
+---
+diff -ruN --strip-trailing-cr a/astroid/astroid/builder.py b/astroid/astroid/builder.py
+--- a/astroid/astroid/builder.py
++++ b/astroid/astroid/builder.py
+@@ -44,6 +44,11 @@
+     {"__new__", "__init_subclass__", "__class_getitem__"}
+ )
+ 
++# Keep lifecycle cleanup scoped to the built-in rebuilder.  A custom
++# AstroidBuilder may return a TreeRebuilder subclass whose private state is
++# part of its extension protocol.
++_TREE_REBUILDER_TYPE = rebuilder.TreeRebuilder
++
+ if PY312_PLUS:
+     warnings.filterwarnings("ignore", ".*invalid escape sequence", SyntaxWarning)
+ if PY314_PLUS:
+@@ -259,6 +264,15 @@
+         for delayed in builder._delayed_assattr:
+             self.delayed_assattr(delayed)
+ 
++        # The rebuilder's source lines and visitor-method cache are only
++        # needed while constructing this tree.  Release them before the
++        # transform walk so their transient state does not overlap the
++        # module's longer-lived analysis state.
++        if type(builder) is _TREE_REBUILDER_TYPE:
++            builder._data = None
++            builder._visit_meths.clear()
++        del builder
++
+         # Visit the transforms
+         if self._apply_transforms:
+             module = self._manager.visit_transforms(module)

@@ -1,0 +1,159 @@
+Subject: [PATCH 04/58] astroid: resolve narrowly admitted self attribute owners lexically
+
+Mechanism: Use the unique leading method parameter to attach delayed self attributes;
+retain positional, decorator, hook, metaclass, rebinding and constraint guards.
+
+Necessary condition: a unique leading parameter of an ordinary class method identifies the
+instance owner; ambiguous or class-bound bindings require ordinary inference.
+
+Measured effect: S011 confirmation +1.4903%, 40/42 wins and 4.0350% RSS saved versus its
+incumbent. Later admission repairs are carried; this is not a fresh isolated
+measurement of the final S011/S013-shaped BASE implementation.
+
+Assumptions and limits: BASE assumes ordinary lexical bindings. Its receiver fast path lacks
+an _explicit_inference guard and some internal checks use isinstance; this
+is an inherited public-API review limitation, not a new guard or a proof for
+custom inference tips. Packaging preserves the supplied bytes.
+
+Contract: this patch claims only the necessary condition and assumptions
+above. Its measured effect is not additive unless the cited evidence says so.
+
+Evidence: /opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/knowledge/S011.md
+Evidence: /opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/knowledge/S013.md
+
+---
+diff -ruN --strip-trailing-cr a/astroid/astroid/builder.py b/astroid/astroid/builder.py
+--- a/astroid/astroid/builder.py
++++ b/astroid/astroid/builder.py
+@@ -37,6 +37,13 @@
+ # when calling extract_node.
+ _STATEMENT_SELECTOR = "#@"
+ 
++# Definitions that Python implicitly binds to the class object itself rather
++# than to an instance.  A lexically named ``self`` in one of them is not the
++# instance, so the lexical fast path must not treat it as one.
++_CLASS_BOUND_HOOK_NAMES = frozenset(
++    {"__new__", "__init_subclass__", "__class_getitem__"}
++)
++
+ if PY312_PLUS:
+     warnings.filterwarnings("ignore", ".*invalid escape sequence", SyntaxWarning)
+ if PY314_PLUS:
+@@ -65,6 +72,87 @@
+     return node.qname() != "builtins.object"
+ 
+ 
++def _lexical_self_owner(receiver: nodes.Name) -> nodes.ClassDef | None:
++    """Return the class owning a lexically resolved ``self`` receiver.
++
++    The receiver's name is looked up lexically first.  The binding is only
++    usable when it is unambiguous: exactly one lexical statement, an
++    ``AssignName`` parameter that is the *leading* positional parameter of a
++    function whose parent is a class, and no branch constraints attached to
++    the receiver.  In every other case ``None`` is returned so that the caller
++    takes the general inference path.
++    """
++    try:
++        frame, stmts = receiver.lookup(receiver.name)
++    except Exception:  # noqa: BLE001  # pragma: no cover - defensive only
++        return None
++    if len(stmts) != 1:
++        return None
++    stmt = stmts[0]
++    if not isinstance(stmt, nodes.AssignName):
++        return None
++    index = stmt.parent
++    if not isinstance(index, nodes.Arguments):
++        return None
++    # A lexically named ``self`` only stands for the instance when its
++    # parameter is the *leading* one the instance is bound to.  If the binding
++    # is any other argument the name refers to something else, and admitting
++    # it would register an instance attribute that the general route never
++    # writes (``def f(value, self)``).  This reads only the already
++    # materialised argument lists, so it adds no inference and no new state
++    # that would need invalidating.
++    if index.posonlyargs:
++        leading = index.posonlyargs[0]
++    elif index.args:
++        leading = index.args[0]
++    else:
++        return None
++    if leading is not stmt:
++        return None
++    function = stmt.scope()
++    if not isinstance(function, nodes.FunctionDef):
++        return None
++    owner = function.parent
++    if not isinstance(owner, nodes.ClassDef):
++        return None
++    # A decorator can replace the callable, in which case the leading
++    # parameter is no longer the instance (``staticmethod``, ``classmethod``,
++    # ``property``, ...), and the general route writes nothing for a static
++    # method or writes to the class's own locals for a class method.  The
++    # three hooks Python binds to the class object are the same story with a
++    # known name.  Both facts are read from the already-materialised function
++    # node, so they add no inference and no new state to invalidate.
++    if function.decorators is not None:
++        return None
++    if function.name in _CLASS_BOUND_HOOK_NAMES:
++        return None
++    # A class that is itself used as a metaclass is not instantiated the way
++    # an ordinary class is: an inferred ``self`` there resolves to the class
++    # object, so the general route stores into that class's own ``locals``
++    # rather than into ``instance_attrs``.  ``owner.type`` is memoised on the
++    # class (``ClassDef._type``), so consulting it introduces no new state
++    # that would need invalidating; a metaclass owner simply falls through to
++    # the unmodified general path.
++    if owner.type == "metaclass":
++        return None
++    # The class body itself can rebind the function name after the ``def``
++    # (``m = staticmethod(m)``), which replaces the callable just as a
++    # decorator would and which the decorator check above cannot see.  The
++    # class's ``locals`` are already populated at this point and are read
++    # without inference.  A name bound more than once is not confidently the
++    # function we are looking at, so it falls through; over-rejecting only
++    # costs the fast path, never correctness.
++    bindings = owner.locals.get(function.name)
++    if bindings is not None and len(bindings) > 1:
++        return None
++    # pylint: disable-next=import-outside-toplevel
++    from astroid.constraint import get_constraints
++
++    if get_constraints(receiver, frame):
++        return None
++    return owner
++
++
+ class AstroidBuilder(raw_building.InspectBuilder):
+     """Class for building an astroid tree from source code or from a live module.
+ 
+@@ -249,6 +337,29 @@
+         """
+         from astroid import objects  # pylint: disable=import-outside-toplevel
+ 
++        if type(node.expr) is nodes.Name and node.expr.name == "self":
++            # Narrow lexical fast path.  When the receiver is a ``self`` whose
++            # unambiguous lexical binding is a parameter of a method of an
++            # already-built class, the owning class is known without inferring
++            # the receiver, so the ephemeral ``Instance`` wrapper that the
++            # general path unwraps again is never constructed.  Every guard
++            # lives in ``_lexical_self_owner``; a ``None`` result falls through
++            # to the unmodified inference path below, with all its skips,
++            # handlers, ``_can_assign_attr`` check and de-duplication intact.
++            owner = _lexical_self_owner(node.expr)
++            if owner is not None:
++                # ``owner`` plays the role of ``inferred._proxied`` in the
++                # ``Instance`` branch below, so the same two decisions apply:
++                # attributes the class cannot hold are skipped, and a node
++                # already registered for that name is not appended twice.
++                if not _can_assign_attr(owner, node.attrname):
++                    return
++                values = owner.instance_attrs.setdefault(node.attrname, [])
++                if node in values:
++                    return
++                values.append(node)
++                return
++
+         try:
+             for inferred in node.expr.infer():
+                 if isinstance(inferred, util.UninferableBase):

@@ -1,0 +1,47 @@
+Subject: [PATCH 32/58] pylint: avoid empty Global and Nonlocal walks at function exit
+
+Mechanism: Use the completed module rare-node record to replace two full _flattened_scope_names walks with empty sets when absence is proved.
+
+Necessary condition: a completed module with no Global or Nonlocal node has none in any function subtree, so the corresponding flattened result is necessarily empty.
+
+Measured effect: S023 counted 88,748 visits avoided on web and 95,883 on rich, with zero violations over 5,147 executed admissions; no isolated whole-command percentage is assigned.
+
+Assumptions and limits: requires the preceding completed-module record; other roots and unreadable records run the original walks.
+
+Contract: this patch claims only the necessary condition and assumptions
+above. Its measured effect is not additive unless the cited evidence says so.
+
+Evidence: /opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/T4/S023/M001/candidate-team/FACTORING.md
+
+---
+diff -ruN --strip-trailing-cr a/pylint/pylint/checkers/variables.py b/pylint/pylint/checkers/variables.py
+--- a/pylint/pylint/checkers/variables.py
++++ b/pylint/pylint/checkers/variables.py
+@@ -1630,8 +1630,25 @@
+         if is_method and node.is_abstract():
+             return
+ 
+-        global_names = _flattened_scope_names(node.nodes_of_class(nodes.Global))
+-        nonlocal_names = _flattened_scope_names(node.nodes_of_class(nodes.Nonlocal))
++        # Two full subtree walks per leave_functiondef, both answering an
++        # existence question the rebuilder already settled. A module whose
++        # rebuild recorded no ``Global`` has none in this function, so the walk
++        # yields nothing and ``_flattened_scope_names`` returns an empty set --
++        # the same value, built without the traversal. Same for ``Nonlocal``.
++        # Absence is readable only from a completed rebuilder pass that the
++        # transform layer has kept true; otherwise both walks run as before.
++        root = node.root()
++        recorded = type(root) is nodes.Module and root.rare_nodes_recorded
++        if recorded and not root.has_global_node:
++            global_names: set[str] = set()
++        else:
++            global_names = _flattened_scope_names(node.nodes_of_class(nodes.Global))
++        if recorded and not root.has_nonlocal_node:
++            nonlocal_names: set[str] = set()
++        else:
++            nonlocal_names = _flattened_scope_names(
++                node.nodes_of_class(nodes.Nonlocal)
++            )
+         comprehension_target_names: set[str] = set()
+ 
+         for comprehension_scope in node.nodes_of_class(nodes.ComprehensionScope):

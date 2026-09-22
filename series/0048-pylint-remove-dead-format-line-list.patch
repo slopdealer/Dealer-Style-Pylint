@@ -1,0 +1,38 @@
+Subject: [PATCH 48/58] pylint: stop building an unread local line list
+
+Mechanism: Keep the visited-line writes in FormatChecker.visit_default but remove the local stripped-source list which is never read before the function returns.
+
+Necessary condition: the loop’s only live effect is updating _visited_lines; neither the local list nor the corresponding _lines lookups have a consumer.
+
+Measured effect: S024 recorded this as unpriced and below the private control band; it ships from a direct liveness argument, not a claimed percentage.
+
+Assumptions and limits: FormatChecker subclasses cannot observe a function local; _visited_lines ordering and contents remain unchanged.
+
+Contract: this patch claims only the necessary condition and assumptions
+above. Its measured effect is not additive unless the cited evidence says so.
+
+Evidence: /opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/T2/S024/M003/candidate-team/LEDGER.md
+
+---
+diff -ruN --strip-trailing-cr a/pylint/pylint/checkers/format.py b/pylint/pylint/checkers/format.py
+--- a/pylint/pylint/checkers/format.py
++++ b/pylint/pylint/checkers/format.py
+@@ -557,13 +557,13 @@
+         except AttributeError:
+             tolineno = node.tolineno
+         assert tolineno, node
+-        lines: list[str] = []
++        # The only effect of this loop is marking the lines visited. It used to also build a
++        # `lines` list of the stripped source of each line, which nothing read: the function ends
++        # here, the list is local, and `self._lines` is a plain dict whose lookup has no side
++        # effect. Dropping it removes one list, one string strip and one try/except per source
++        # line of every statement in the run.
+         for line in range(line, tolineno + 1):  # noqa: B020
+             self._visited_lines[line] = 1
+-            try:
+-                lines.append(self._lines[line].rstrip())
+-            except KeyError:
+-                lines.append("")
+ 
+     def _is_first_node_in_else_finally_body(
+         self, node: nodes.NodeNG, parent: nodes.Try

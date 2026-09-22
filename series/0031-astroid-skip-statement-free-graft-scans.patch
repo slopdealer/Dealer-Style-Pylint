@@ -1,0 +1,63 @@
+Subject: [PATCH 31/58] astroid: skip rare-node scans for statement-free replacements
+
+Mechanism: Before finding the host module, reject exact expression replacement classes whose grammar cannot contain Global, Nonlocal or With statements.
+
+Necessary condition: Call, Subscript, Attribute, Name and Const fields contain expressions only; no Python expression form contains a statement, while subclasses are declined.
+
+Measured effect: On web this retired 73,491 scan visits and 11,681 root walks; only 81 graft scans remained. The exact integrated tree was parity-clean, but this component has no isolated whole-command confirmation.
+
+Assumptions and limits: exact node types and normal Astroid field grammar; a hand-mutated expression holding a statement violates the declared grammar boundary and is not admitted.
+
+Contract: this patch claims only the necessary condition and assumptions
+above. Its measured effect is not additive unless the cited evidence says so.
+
+Evidence: /opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/T4/S023/M001/candidate-team/FACTORING.md
+
+---
+diff -ruN --strip-trailing-cr a/astroid/astroid/transforms.py b/astroid/astroid/transforms.py
+--- a/astroid/astroid/transforms.py
++++ b/astroid/astroid/transforms.py
+@@ -24,6 +24,15 @@
+ # ``astroid.nodes`` is still initialising, so the classes do not exist yet.
+ _RARE_NODE_CLASSES: tuple[type[nodes.NodeNG], ...] | None = None
+ 
++# Replacement classes whose subtree cannot hold a statement, so cannot hold a
++# ``Global``/``Nonlocal``/``With``. Every field of these classes takes an
++# expression, and no Python expression form contains a statement: a ``Lambda``
++# body is an expression and a comprehension holds expressions and comprehension
++# clauses. So the graft scan over such a replacement is provably empty and the
++# exact-type test replaces it. Exact types only - a subclass may add fields.
++# Resolved on first use for the same reason as ``_RARE_NODE_CLASSES``.
++_STATEMENT_FREE_REPLACEMENTS: frozenset[type[nodes.NodeNG]] | None = None
++
+ if TYPE_CHECKING:
+     _SuccessfulInferenceResultT = TypeVar(
+         "_SuccessfulInferenceResultT", bound=SuccessfulInferenceResult
+@@ -310,8 +319,26 @@
+         actually returns a replacement, the same rare path that already clears
+         the whole inference cache.
+         """
+-        global _RARE_NODE_CLASSES
++        global _RARE_NODE_CLASSES, _STATEMENT_FREE_REPLACEMENTS
+ 
++        if _STATEMENT_FREE_REPLACEMENTS is None:
++            _STATEMENT_FREE_REPLACEMENTS = frozenset(
++                (
++                    nodes.Call,
++                    nodes.Subscript,
++                    nodes.Attribute,
++                    nodes.Name,
++                    nodes.Const,
++                )
++            )
++        if type(replacement) in _STATEMENT_FREE_REPLACEMENTS:
++            # An expression subtree holds no statement, so the scan below could
++            # only ever come back empty and there is nothing to record. Tested
++            # first because it is a pure function of the replacement: it also
++            # retires the enclosing-module lookup for these grafts. Measured on
++            # web: these classes own 72,963 of the 76,873 nodes the scan visits
++            # and 11,545 of the 11,762 module lookups, per phase.
++            return
+         root = node.root()
+         if type(root) is not nodes.Module or not root.rare_nodes_recorded:
+             return

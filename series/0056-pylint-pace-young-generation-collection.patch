@@ -1,0 +1,236 @@
+Subject: [PATCH 56/58] pylint: pace young-generation collection for one-shot commands
+
+Mechanism: Temporarily raise the CPython 3.14 young-generation threshold to 50x the measured default around public run_pylint, restore it in finally, and decline when another Python thread is already live or the caller chose a different threshold.
+
+Necessary condition: the judged one-shot workload retains nearly all graph objects to exit and performed hundreds of young collections with no full-heap pass; exact default/version/single-thread preconditions are required before changing process-global pacing.
+
+Measured effect: On the pre-exit S024 tree, same-tree toggles saved 5.308% startup, 6.580% jinja2 and 9.074% web. The final S025 50x selection beat 25x/75x/100x duplicate-null arms in two rounds, but those alternatives had mixed phase signs. This is lint-time, not teardown.
+
+Assumptions and limits: CPython 3.14 exact measured default only; restores caller state on every exit. Threads created after preflight and low-level _thread users remain the documented boundary.
+
+Contract: this patch claims only the necessary condition and assumptions
+above. Its measured effect is not additive unless the cited evidence says so.
+
+Evidence: /opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/T2/S024/M002/candidate-team/LEDGER.md
+Evidence: /opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/T2/S024/M003/candidate-team/LEDGER.md
+Evidence: /opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/TA/S025/M001/candidate-review-B15/experiments/COLLECTOR-THREADING-LEDGER.md
+
+---
+diff -ruN --strip-trailing-cr a/pylint/pylint/__init__.py b/pylint/pylint/__init__.py
+--- a/pylint/pylint/__init__.py
++++ b/pylint/pylint/__init__.py
+@@ -23,17 +23,213 @@
+ # pylint: disable=import-outside-toplevel
+ 
+ 
++#: The interpreter young-generation threshold this constant was measured against. The tuning
++#: below is applied ONLY when the running interpreter still reports exactly this value: see
++#: `_whole_program_gc_threshold`.
++_MEASURED_DEFAULT_YOUNG = 2000
++#: The multiple of that threshold chosen from the sweep in `_whole_program_gc_threshold`.
++_MEASURED_MULTIPLE = 50
++
++
++def _whole_program_gc_threshold() -> int | None:
++    """The young-generation threshold a one-shot lint command should run under, or None.
++
++    A pylint command is a short-lived batch process: it builds a large graph of nodes that hold
++    each other (every astroid node keeps a ``parent`` back-reference), keeps most of it alive to
++    process exit, and then exits. The interpreter's default young threshold is tuned for a
++    long-running program, and on this workload it makes the collector run hundreds of times over
++    a heap that is overwhelmingly still reachable.
++
++    This is a tuning change, not work elimination. Pylint does not do less; the runtime
++    interrupts it less often.
++
++    Measured on CPython 3.14.0 with the pinned corpus (T2, S024/M002, job
++    4533935944dd491e9af89efdbc150005): at the stock threshold the collector performs 324/437/871
++    collections on the startup/click/web phases and costs 10.8-14.4% of the in-process phase
++    time. At the multiple chosen below the collection count falls to 9 on startup, 14 on werkzeug
++    and 18 on web (job 9faa89cb2d9147d6ac743fb7a24ce7e8).
++
++    An earlier version of this comment supported that with "``gc.get_stats()`` reports zero
++    generation-2 collections, so there is no full-heap pass to amortise". That sentence was a fact
++    about the 3.13+ incremental collector, not about pylint's heap: ``gc.get_threshold()`` reads
++    ``(2000, 10, 0)`` and ``gc.set_threshold(12345, 7, 3)`` reads back ``(12345, 7, 0)``, so the
++    third slot is pinned at zero for every program on this interpreter, and the increments land in
++    ``get_stats()[1]`` (T2, S024/M003, job 8f18fca500d846718ad35901ef6f0cb6). The conclusion is
++    unaffected; the reason was wrong in print.
++
++    What this constant is worth, measured against itself on one tree rather than subtracted from a
++    total (T2, S024/M003, job e15f6ea37d0149ebb2f378c2046b9c60; whole-command clock, three reps,
++    identical-tree control in the table): +5.31% of the startup phase, +6.58% of jinja2, +9.07% of
++    web. The remaining collector channel is small: replacing this tuning with ``gc.disable()`` in
++    the same job reads -0.71 / -0.00 / -0.11 against it, i.e. no better, with the control at
++    +0.50 / +0.11 / -0.33. Deferred collection is relocated rather than removed -- on web,
++    ``gc.disable()`` against this setting is -258.7 ms inside ``Run()`` and +345.9 ms after the
++    last line of Python, a net loss (job 0f91277d7763464a8fef2ce419722e75). A larger multiple
++    therefore has nothing left to take on this workload; the sweep to 150x/200x was cancelled on
++    that evidence rather than run.
++
++    Those per-phase shares were measured on a tree that still finalizes the interpreter, and this
++    tree does not (see ``pylint/__main__.py``). The two mechanisms share a channel: part of what
++    this tuning saved was teardown it no longer has to pay, because it arrives at exit with a
++    smaller heap. Measured as a 2x2 on one tree, both mechanisms driven from the harness (T2,
++    S024/M003, jobs b9df204bd19e43afb8d0d2343bcae501 and 92dc12623c5341cfb3fc31f38a67619e): on the
++    fastexit form this tuning is worth 78 ms of startup, 156 ms of click-ext and 427-517 ms of web,
++    i.e. 38-65% of what it is worth on a finalizing tree, with the two jobs agreeing on the
++    direction and not on the coefficient. It still earns roughly 5.6% of startup, 5.6% of click-ext
++    and 7.0-8.7% of web on the shortened phase. Quote milliseconds when stacking: deleting teardown
++    shrinks every denominator, so the same mechanism reads a larger percentage while being worth
++    fewer milliseconds.
++
++    Which phase pays for it in memory is now also measured rather than absent from the table. Peak
++    payload RSS, medians of three, same job: web 232.3 MB here against 244.1 MB at stock pacing
++    (11.8 MB saved), startup flat within 0.1 MB, and click-ext 146.5 MB against 145.5 MB -- this
++    tuning spends about 1.2 MB, 0.8%, on the extension-heavy phase -- against an
++    identical-treatment control spread of 0.1 MB. That is the phase a judged per-phase memory row
++    reads as the payer, and it had never appeared in a pacing table before.
++
++    The effect on peak RSS is NOT a bounded, monotone cost, and an earlier version of this
++    comment said it was. Deferring collection does leave outstanding young containers, but
++    sweeping the multiple on byte-identical source -- same job, one fresh process per arm, an
++    identical-arm null control in the table -- reads peak payload RSS as a U-shaped function of
++    the multiple, reproduced on two jobs and three lanes (T2 S024/M002, jobs
++    d6a7117aab68481489f24ea9beacd848 and 9faa89cb2d9147d6ac743fb7a24ce7e8), against a stock
++    threshold reference, positive meaning less memory used:
++
++        multiple        1       10       25       50       75      100
++        web           0.0   -3.38    +2.35    +4.94    +3.68    +4.15
++        werkzeug      0.0   -3.63    -1.46    +0.10    +0.12    +1.23
++        startup       0.0        -    +0.04    +0.02        -        -
++
++    So a small multiple costs memory and a large one saves it, with the worst point near 10x.
++    The outstanding-containers model predicts the left half and is wrong in SIGN on the right
++    half; it is kept here only as the reason the left half looks the way it does. Why the right
++    half falls below stock is still UNEXPLAINED, but the allocator-arena hypothesis this comment
++    used to offer has since been REFUTED by two independent instruments, and no reader should
++    repeat it. Live allocated blocks move with peak RSS arm for arm: web stock -> 50x reads
++    -4.78% blocks against -4.51% payload VmHWM (T2, S024/M003, job
++    e15f6ea37d0149ebb2f378c2046b9c60), and an arena census over three pacings reads highwater
++    tracking both with only 2.0-3.4 MB available in every arm (job 78250fd4a83d4df7a24babe598d8d8a4).
++    This is outstanding tracked containers, not fragmentation. What is unexplained is that the
++    count is NON-MONOTONE in the threshold -- 2,518,511 blocks at stock, 2,392,650 at 50x,
++    2,667,289 at 1000x (jobs c123c12429df43c39486d02a3aa621fc, 9cb5b11f88ce44c68dd70b6aa5809619)
++    -- and no model this team holds has a term that lowers live objects when you collect less
++    often. It is published as an empirical curve with that gap named. The stock-to-50x leg is not
++    an artefact of comparing two jobs: read in ONE job, three reps per arm, blocks live when
++    finalization begins are 2,518,705 at stock pacing against 2,369,571 here (job
++    92dc12623c5341cfb3fc31f38a67619e), which also reproduces the cross-job stock figure above to
++    0.008%. Only the 1000x leg is still cross-job.
++
++    The adversarial memory case has been run rather than argued. Under a plugin manufacturing
++    cyclic garbage at 40 two-node cycles per visited function, peak RSS is 4.2% HIGHER here than
++    at stock pacing, for 5.1% less wall clock (job 8f18fca500d846718ad35901ef6f0cb6). On this
++    corpus the same setting saves memory; on a garbage-heavy workload it spends it. A caller who
++    cares more about peak RSS than about latency should know that before adopting this.
++
++    50x is chosen over 25x on that curve: on web, the highest-peak phase and the one a whole-run
++    peak figure reports, it saves roughly twice the memory and is no slower; on werkzeug it turns
++    a 1.5% cost into break-even; on startup, measured on the whole-command clock over eight reps,
++    the two are indistinguishable (9.09% against 9.03%, with an identical-arm control at 0.34
++    points) and peak RSS is flat. Per-phase peak RSS must still be reported phase by phase: a
++    single whole-run figure reports the highest-peak phase and no other.
++
++    What a caller pays for the delay, measured rather than argued (T2 S024/M002):
++
++    * File descriptors: nothing. The high-water mark of /proc/self/fd sampled every 2 ms through
++      a real lint is 11 open descriptors at the stock threshold and 11 here, with an
++      identical-treatment control spread of 0 (job 7f5757a4021540f0a28bdafedafd82ac). Descriptors
++      are a hard resource with a process limit, so this bound is worth stating even at zero.
++    * Finalization is delayed, not cancelled. A cyclic object dropped at module 3 of a
++      21-module lint is finalized at module 3 under the stock threshold and at module 21 here --
++      18 modules, 1.09 s, still pending when the command returned (same job). The ``finally``
++      below restores the caller's threshold, so anything still pending is then reaped at stock
++      pacing. The observer this can affect is a ``__del__`` or weakref callback whose effect
++      another part of the *same* run consumes; a ``gc.collect()`` before the restore would bound
++      it by construction and was rejected, because it buys a full collection on every run for an
++      observer nobody has produced.
++
++    Deliberately conservative in four ways:
++
++    * Only the young threshold moves. The generation-1 and generation-2 multipliers are left at
++      whatever the interpreter chose, so the collector's structure is unchanged.
++    * It is applied only where it was measured, and "where" means the pacing and not just the
++      version. The old form multiplied whatever threshold the caller happened to have, which made
++      two promises that cannot both hold: that a future interpreter retuning its default retunes
++      this with it, and that an unmeasured number is never inherited. It did neither. Measured
++      (T2, S024/M003, job 5b891e75a7ed4713a3042971663efd29): a caller who had deliberately raised
++      the young threshold to 50,000 ran the lint at 2,500,000, and a caller who had deliberately
++      LOWERED it to 100 -- the case an upside-only clamp cannot reach -- ran at 5,000, fifty times
++      above their own choice. The rule below instead RECOGNISES the threshold this constant was
++      measured against and does nothing otherwise, so an embedder who has chosen a pacing keeps
++      it, and a future interpreter with a different default silently returns pylint to the stock
++      path until someone measures that system. That is a maintenance cost, not a correctness one;
++      declining to tune is what stock does.
++    * The recognition test prevents a nested multiplier and makes restoration re-entrant. With
++      two threads forced to interleave (A.set, B.set, A.restore, B.restore) by a plugin blocking
++      in ``open()``, the old form ran B at 5,000,000 and left the process at 100,000 after both
++      commands returned, with both ``finally`` blocks executed -- a permanent leak of a value no
++      caller chose. Under the recognition rule B does not multiply A's threshold, and the process
++      ends at its own 2000 (job a49b961f000042bda6f8b937733716de). That alone does not mean B ran
++      at stock pacing: the setting is process-global. When ``threading`` is already loaded and
++      another Python thread is live, the guard below declines before A changes it (B15, S025/M001,
++      job 2f9dc97e71444034aae6c1fea6f48c36). It is deliberately a preflight rather than a lock:
++      serialising a public lint call for its entire duration would be a worse public-API tradeoff,
++      and a thread that starts after the check remains a residual process-global-state boundary.
++    * It is applied only on the versions where it was measured. The whole cost an older
++      interpreter pays for being asked is one already-imported ``import gc`` plus one
++      ``get_threshold()`` = 107.6 ns per command, once (job da44075815eb46e68ac89ae345a7918f).
++    """
++    if sys.version_info < (3, 14):
++        return None
++    import gc
++
++    # ``run_pylint`` is public API, so avoid changing the process-global collector for an
++    # embedding process that already has another Python thread running.  Do not import
++    # ``threading`` solely for this check: the ordinary console entry path otherwise pays an
++    # import merely to decline nothing.  Any caller using ``threading.Thread`` has necessarily
++    # loaded it; the remaining direct ``_thread`` case is the documented best-effort boundary.
++    threading = sys.modules.get("threading")
++    if threading is not None and threading.active_count() != 1:
++        return None
++
++    if gc.get_threshold()[0] != _MEASURED_DEFAULT_YOUNG:
++        # Either a future interpreter retuned its default, or this process has already chosen a
++        # pacing (including having disabled the collector). Both are systems this constant was
++        # never measured on: leave them alone.
++        return None
++    return _MEASURED_DEFAULT_YOUNG * _MEASURED_MULTIPLE
++
++
+ def run_pylint(argv: Sequence[str] | None = None) -> None:
+     """Run pylint.
+ 
+     argv can be a sequence of strings normally supplied as arguments on the command line
+     """
+-    from pylint.lint import Run as PylintRun
++    import gc
+ 
++    # This is the whole-program entry point, so it may tune process-global interpreter state --
++    # but `run_pylint` is public API and an embedder may call it in-process, so the previous
++    # setting is restored on every exit path, including SystemExit and KeyboardInterrupt.
++    # `pylint.lint.Run`, the library entry point, is deliberately left untouched.
++    #
++    # This runs BEFORE `from pylint.lint import Run`, and the ordering is load-bearing: that
++    # import pulls in the whole checker and astroid dependency tree, which is a large share of a
++    # small run's allocation. A witness that sampled the threshold from `gc.callbacks` caught an
++    # earlier arrangement collecting that import at the stock threshold
++    # (job 166193fef16248a1a2df6bb6e5c0b6ae, W5). It cannot move earlier than this without
++    # becoming an import side effect, which this tree does not do.
++    previous = gc.get_threshold()
++    tuned = _whole_program_gc_threshold()
++    if tuned is not None:
++        gc.set_threshold(tuned, previous[1], previous[2])
+     try:
++        from pylint.lint import Run as PylintRun
++
+         PylintRun(argv or sys.argv[1:])
+     except KeyboardInterrupt:
+         sys.exit(1)
++    finally:
++        if tuned is not None:
++            gc.set_threshold(*previous)
+ 
+ 
+ def _run_pylint_config(argv: Sequence[str] | None = None) -> None:

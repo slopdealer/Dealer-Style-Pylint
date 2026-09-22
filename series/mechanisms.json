@@ -1,0 +1,1039 @@
+[
+  {
+    "number": 1,
+    "patch": "0001-astroid-source-position.patch",
+    "subject": "astroid: recognize ordinary definition positions before tokenizing",
+    "mechanism": "Recognize single-line ASCII def, async def and class prefixes with regexes;\nretain the tokenizer path and its customization guard.",
+    "necessary": "the matched name must equal the raw AST definition name; a nonmatching\nshape cannot justify the shortcut and uses the original tokenizer.",
+    "measured": "Inherited S005/base bytes. The supplied S005 digest has no isolated\nposition timing; its T4 M003 composite screen was +1.091% (2/2), not an\nestimate for this mechanism.\nThe primary S005 controller-facts receipt records confirmation +0.7726%\n(8/8) versus incumbent, RSS growth 0.1239%; this confirms the\nhistorical composite, not this isolated base component.",
+    "assumptions": "ordinary source prefixes and unchanged tokenizer hook; Unicode/escaped\nheaders and tokenizer replacement use fallback. Constructor/tokenizer\ncustomization outside these checks is not newly certified.",
+    "evidence": [
+      "/opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/knowledge/S005.md",
+      "/opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/knowledge/S005.controller-facts.json"
+    ],
+    "files": [
+      "astroid/astroid/rebuilder.py"
+    ],
+    "added": 58,
+    "removed": 1
+  },
+  {
+    "number": 2,
+    "patch": "0002-astroid-direct-node-construction.patch",
+    "subject": "astroid: initialize common rebuilt nodes directly",
+    "mechanism": "Inline ordinary node initialization and postinit stores for common raw-AST\nvisitors while preserving positions, parents, child order and namespace writes.",
+    "necessary": "the original initialization must consist of the reproduced field stores.\nThe constant special case and unknown Name/Attribute contexts retain stock paths.",
+    "measured": "Inherited S005/base component; no isolated measurement in STATE or the\nseason ledger. S005 T4 M003 +1.091% (2/2) is composite evidence only.\nThe primary S005 controller-facts receipt records confirmation +0.7726%\n(8/8) versus incumbent, RSS growth 0.1239%; this confirms the\nhistorical composite, not this isolated base component.",
+    "assumptions": "native node constructors and normal raw-AST objects. BASE does not\nguard all monkeypatched constructors; retained _stock_ methods are not a\ngeneral automatic admission system. No new high-frequency wrappers are added.",
+    "evidence": [
+      "/opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/knowledge/S005.md",
+      "/opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/knowledge/S005.controller-facts.json",
+      "/opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/knowledge/S021.md"
+    ],
+    "files": [
+      "astroid/astroid/rebuilder.py"
+    ],
+    "added": 331,
+    "removed": 16
+  },
+  {
+    "number": 3,
+    "patch": "0003-astroid-shared-inference-manager.patch",
+    "subject": "astroid: read the live inference limit through one Borg manager",
+    "mechanism": "Retain one module-level AstroidManager instead of constructing an alias of\nits shared state at each inference miss.",
+    "necessary": "all native managers share Borg state; max_inferable_values is still read\non every miss, so changing the limit remains visible.",
+    "measured": "S005 T4 M003 composite screen +1.091% (2/2); the digest says a fresh\npromotion succeeded but does not supply its numeric confirmation fields.\nThe live-manager contribution is not isolated.\nThe primary S005 controller-facts receipt records confirmation +0.7726%\n(8/8) versus incumbent, RSS growth 0.1239%; this confirms the\nhistorical composite, not this isolated base component.",
+    "assumptions": "native Borg initialization and no replacement of the module manager\nclass with a factory that has observable per-construction effects.",
+    "evidence": [
+      "/opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/knowledge/S005.md",
+      "/opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/knowledge/S005.controller-facts.json"
+    ],
+    "files": [
+      "astroid/astroid/nodes/node_ng.py"
+    ],
+    "added": 9,
+    "removed": 1
+  },
+  {
+    "number": 4,
+    "patch": "0004-astroid-lexical-self-owner.patch",
+    "subject": "astroid: resolve narrowly admitted self attribute owners lexically",
+    "mechanism": "Use the unique leading method parameter to attach delayed self attributes;\nretain positional, decorator, hook, metaclass, rebinding and constraint guards.",
+    "necessary": "a unique leading parameter of an ordinary class method identifies the\ninstance owner; ambiguous or class-bound bindings require ordinary inference.",
+    "measured": "S011 confirmation +1.4903%, 40/42 wins and 4.0350% RSS saved versus its\nincumbent. Later admission repairs are carried; this is not a fresh isolated\nmeasurement of the final S011/S013-shaped BASE implementation.",
+    "assumptions": "BASE assumes ordinary lexical bindings. Its receiver fast path lacks\nan _explicit_inference guard and some internal checks use isinstance; this\nis an inherited public-API review limitation, not a new guard or a proof for\ncustom inference tips. Packaging preserves the supplied bytes.",
+    "evidence": [
+      "/opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/knowledge/S011.md",
+      "/opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/knowledge/S013.md"
+    ],
+    "files": [
+      "astroid/astroid/builder.py"
+    ],
+    "added": 111,
+    "removed": 0
+  },
+  {
+    "number": 5,
+    "patch": "0005-astroid-inference-cache-attribute.patch",
+    "subject": "astroid: expose the shared inference cache without a getter call",
+    "mechanism": "Expose the global inference mapping as an InferenceContext class attribute.",
+    "necessary": "the native global mapping is cleared in place, never rebound; slots\nprevent assigning an inferred field on exact native context instances.",
+    "measured": "Inherited BASE component, carried in S021. No isolated timing is\nestablished by the supplied state or season ledger.",
+    "assumptions": "no rebinding of the private global mapping; subclass assignment and\nproperty introspection are not equivalent to a getter-only data descriptor.",
+    "evidence": [
+      "/opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/knowledge/S021.md"
+    ],
+    "files": [
+      "astroid/astroid/context.py"
+    ],
+    "added": 12,
+    "removed": 8
+  },
+  {
+    "number": 6,
+    "patch": "0006-pylint-deprecated-attribute-masks.patch",
+    "subject": "pylint: reject impossible deprecated attribute tails with masks",
+    "mechanism": "Track length/first/last character masks for configured attribute tails and\nfall back after tracked mutations or provider customization.",
+    "necessary": "an exact configured tail must set all three bits; collisions admit more\nwork, never justify a rejection. The full qualified-name test remains final.",
+    "measured": "S018 composite +0.5565%, 40/42 wins; RSS saved 0.0940%. Counters: 25,893\nvisits, 24,944 rejections, 949 admissions, 29 reports; web 5,236/5,052/184/18.\nThese establish work removed, not the isolated cost of the admission machinery.",
+    "assumptions": "ordinary attribute spelling and built-in provider. Untracked base-set\nmutation and observable skipped inference remain public-API limits; masks\nare not valid for rules that also match raw tokens.",
+    "evidence": [
+      "/opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/knowledge/S018.md"
+    ],
+    "files": [
+      "pylint/pylint/checkers/stdlib.py"
+    ],
+    "added": 120,
+    "removed": 1
+  },
+  {
+    "number": 7,
+    "patch": "0007-astroid-call-dispatch-index.patch",
+    "subject": "astroid: index known Call predicates with exact key admission",
+    "mechanism": "Index allowlisted predicate identities, merge keyed and fallback ordinals,\ntrack bucket generations and clear derived state on manager reset. Include\nS022 exact partial/key admission, fromkeys de-duplication and the retained GI key.",
+    "necessary": "each trusted predicate can match only its declared callee spellings;\nunknown predicates, custom partials and nonexact callee/key types remain in\nordered sequential dispatch. A changed callback result resumes the live suffix.",
+    "measured": "S020 composite +2.2089%, 42/42 wins versus its incumbent; its scalar\ndefault gate was coupled. S022 removal trees lost 1.78-2.18% (0/6 each); a\nrepair replacement read -2.3364% (0/2 diagnostic). Exact admission was part\nof S022 M004 +0.9719% (6/6), not separately timed.",
+    "assumptions": "pure predicates and stable registry during a walk; do not mutate\nfunctools.partial bound arguments after index construction. Bucket weakref\nobservations on exceptional unwinding are outside the league boundary.\nCallbacks and inference-cache invalidation retain BASE order.",
+    "evidence": [
+      "/opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/knowledge/S020.md",
+      "/opt/zkgolf/corpus/Leagues/scouts/S022-END/ASTRA-FINDINGS.md"
+    ],
+    "files": [
+      "astroid/astroid/brain/brain_builtin_inference.py",
+      "astroid/astroid/manager.py",
+      "astroid/astroid/transforms.py"
+    ],
+    "added": 288,
+    "removed": 8
+  },
+  {
+    "number": 8,
+    "patch": "0008-pylint-namespace-first-local-assignment.patch",
+    "subject": "pylint: seek a reachable local assignment before descending the scope",
+    "mechanism": "Use exact AssignName namespace entries as positive witnesses, validating\nevery parent edge; retain the full descent and import fallback otherwise.",
+    "necessary": "a witnessed AssignName reachable through the queried scope is an\nassignment the descent would find. Namespace absence cannot prove a negative.",
+    "measured": "S021 composite versus S020: +0.7977%, 42/42 wins, RSS saved\n1.3109%; +11.4575% versus stock. No isolated confirmation for this hunk.\nCensus: 14,366 exact admissions from 15,134 calls (phase split unavailable).",
+    "assumptions": "ordinary Astroid namespace invariants and side-effect-free child\nrelations. Module-prefix spoofing, custom siblings and traversal side effects\nremain documented limitations; the prefix check is not an exact-type proof.",
+    "evidence": [
+      "/opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/knowledge/S021.md"
+    ],
+    "files": [
+      "pylint/pylint/checkers/variables.py"
+    ],
+    "added": 23,
+    "removed": 0
+  },
+  {
+    "number": 9,
+    "patch": "0009-astroid-release-rebuilder-state.patch",
+    "subject": "astroid: release native rebuilder state before transforms",
+    "mechanism": "After delayed attributes finish, clear source-line storage and bound\nvisitor cache for the exact native TreeRebuilder, then release the local binding.",
+    "necessary": "the construction phase has no further native use of these objects;\ncustom rebuilders must keep their state and are excluded by exact identity.",
+    "measured": "S021 composite versus S020: +0.7977%, 42/42 wins, RSS saved\n1.3109%; +11.4575% versus stock. No isolated confirmation for this hunk.\nA web-only role screen read +0.5032% (1/2), 1.2548% RSS saved; not confirmation.",
+    "assumptions": "private native rebuilder state has no supported external lifetime\nobserver; subclass cleanup remains on its existing path.",
+    "evidence": [
+      "/opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/knowledge/S021.md"
+    ],
+    "files": [
+      "astroid/astroid/builder.py"
+    ],
+    "added": 14,
+    "removed": 0
+  },
+  {
+    "number": 10,
+    "patch": "0010-astroid-tuple-traversal.patch",
+    "subject": "astroid: visit tuple children without a per-call closure cell",
+    "mechanism": "Use a module-level lazy generator with captured verified native iteration\noperations; retain the original generic method when native admission fails.",
+    "necessary": "native iter/next/StopIteration must implement the interpreter operations\nbeing replaced. Public tuple construction and each visitor lookup stay live;\nchildren must not be traversed eagerly or tuples reused.",
+    "measured": "S022 M006 composite versus S021: +1.4067%, 6/6 wins, 90% interval\n[+1.266, +1.450], RSS saved 0.132%. M004 was +0.9719%; subtraction\nof these medians is not component attribution. Confirmation was pending\nin the supplied ledger.\nAn empty-registry warmed traversal microbenchmark read +9.15%; that is not\na whole-command estimate. Historical census: all observed tuples were pairs,\nroughly 5-10k per phase.",
+    "assumptions": "verified native iteration types and the retained recursion boundary.\nCustom public tuple factories and visitor mutation still use live lookups.",
+    "evidence": [
+      "/opt/zkgolf/corpus/Leagues/scouts/S022-END/ASTRA-FINDINGS.md"
+    ],
+    "files": [
+      "astroid/astroid/transforms.py"
+    ],
+    "added": 81,
+    "removed": 22
+  },
+  {
+    "number": 11,
+    "patch": "0011-astroid-native-path-restore.patch",
+    "subject": "astroid: specialize native ancestor path restoration",
+    "mechanism": "Replace the contextmanager generator only for the exact native context\nand its native bound restore_path method, keeping custom methods public.",
+    "necessary": "both the context type and bound method identity must match the native\nimplementation; only then does the private object stand for that protocol.",
+    "measured": "S022 M006 composite versus S021: +1.4067%, 6/6 wins, 90% interval\n[+1.266, +1.450], RSS saved 0.132%. M004 was +0.9719%; subtraction\nof these medians is not component attribution. Confirmation was pending\nin the supplied ledger.\nNo isolated official restoration estimate. Earlier web census counted\n166k ancestor starts and 183,624 context clones; those are distinct counts\nand neither equals the number of restoration objects.",
+    "assumptions": "BASE exception/traceback and lifetime handling is preserved. Public\ncustom restoration and subclasses fall back. Exhaustive recursion-boundary\nequivalence across Python versions is not established by corpus parity.",
+    "evidence": [
+      "/opt/zkgolf/corpus/Leagues/scouts/S022-END/ASTRA-FINDINGS.md"
+    ],
+    "files": [
+      "astroid/astroid/context.py",
+      "astroid/astroid/nodes/scoped_nodes/scoped_nodes.py"
+    ],
+    "added": 114,
+    "removed": 24
+  },
+  {
+    "number": 12,
+    "patch": "0012-astroid-empty-constraints.patch",
+    "subject": "astroid: defer empty constraint snapshots and skip empty all calls",
+    "mechanism": "Avoid allocating an empty constraint set until observed; omit all()\ngenerator machinery only for an exact empty set and verified native all.",
+    "necessary": "an exact empty constraint set contains no callbacks. Recheck the live\nall/set factories at the points where inference can have changed them.",
+    "measured": "S022 M004 composite versus S021: +0.9719%, 6/6 paired wins,\n90% interval [+0.855, +1.020]. This component has no isolated\nofficial estimate; the grouped result must not be added to other gains.\nThe earlier optional-group comparison was +0.6248/+0.3883% against its\nrepair-only control; its median +0.5065% is not an incumbent attribution.",
+    "assumptions": "exact native container admission and preserved custom-factory fallback;\ncallbacks can retain snapshots, so the lazy branch materializes when needed.",
+    "evidence": [
+      "/opt/zkgolf/corpus/Leagues/scouts/S022-END/ASTRA-FINDINGS.md"
+    ],
+    "files": [
+      "astroid/astroid/bases.py"
+    ],
+    "added": 56,
+    "removed": 2
+  },
+  {
+    "number": 13,
+    "patch": "0013-astroid-inference-result-storage.patch",
+    "subject": "astroid: avoid enumerate and list allocation for native single results",
+    "mechanism": "Count inference results directly under native enumerate identity and\nretain the first value without a list; preserve custom enumerate/tuple paths.",
+    "necessary": "the enumerate adapter must be the verified native immutable type;\nonly exactly one result can be cached as a singleton without a list. Budget\nchecks, yield suspension and nodes_inferred increments retain their order.",
+    "measured": "S022 M004 composite versus S021: +0.9719%, 6/6 paired wins,\n90% interval [+0.855, +1.020]. This component has no isolated\nofficial estimate; the grouped result must not be added to other gains.",
+    "assumptions": "builtin admission is rechecked at live use sites; custom factories,\ninference exceptions, partial consumption and cache invalidation stay observable.",
+    "evidence": [
+      "/opt/zkgolf/corpus/Leagues/scouts/S022-END/ASTRA-FINDINGS.md"
+    ],
+    "files": [
+      "astroid/astroid/nodes/node_ng.py"
+    ],
+    "added": 62,
+    "removed": 16
+  },
+  {
+    "number": 14,
+    "patch": "0014-astroid-lazy-duplicate-set.patch",
+    "subject": "astroid: defer path-wrapper duplicate storage until the first yield resumes",
+    "mechanism": "Use an immutable empty sentinel and materialize the duplicate set only\nafter the first successful result yield resumes.",
+    "necessary": "before the first resumed result there are no recorded duplicates;\nnative set identity is required and custom factories retain the old path.",
+    "measured": "S022 M004 composite versus S021: +0.9719%, 6/6 paired wins,\n90% interval [+0.855, +1.020]. This component has no isolated\nofficial estimate; the grouped result must not be added to other gains.\nThe duplicate-storage prototype read +0.1437% (2/3), inside the stated\nnoise band; later variants were negative. No independent gain is claimed.",
+    "assumptions": "native set/frozenset admission, original equality/hash operations and\npost-yield insertion order; suspended-generator lifetime remains significant.",
+    "evidence": [
+      "/opt/zkgolf/corpus/Leagues/scouts/S022-END/ASTRA-FINDINGS.md"
+    ],
+    "files": [
+      "astroid/astroid/decorators.py"
+    ],
+    "added": 32,
+    "removed": 0
+  },
+  {
+    "number": 15,
+    "patch": "0015-astroid-namedtuple-rendering.patch",
+    "subject": "astroid: specialize exact namedtuple field formatting operands",
+    "mechanism": "Render exact string/integer field pairs with f-strings, retaining format()\nfor every customized operand pair and fresh parsing of the generated source.",
+    "necessary": "exact native str and int operands have the same text under the two\nformatting templates; other operand protocols require the original formatter.",
+    "measured": "S022 M004 composite versus S021: +0.9719%, 6/6 paired wins,\n90% interval [+0.855, +1.020]. This component has no isolated\nofficial estimate; the grouped result must not be added to other gains.",
+    "assumptions": "exact operands per pair; this is the M004 renderer specialization,\nnot M005's excluded rendering cache. No parse result is shared.",
+    "evidence": [
+      "/opt/zkgolf/corpus/Leagues/scouts/S022-END/ASTRA-FINDINGS.md"
+    ],
+    "files": [
+      "astroid/astroid/brain/brain_namedtuple_enum.py"
+    ],
+    "added": 13,
+    "removed": 1
+  },
+  {
+    "number": 16,
+    "patch": "0016-astroid-builtin-predicate-layout.patch",
+    "subject": "astroid: separate the ordinary builtin predicate path from type handling",
+    "mechanism": "Put the non-type predicate path first while retaining fromkeys handling.",
+    "necessary": "only builtin_name equal to type can require the re-module special\ncase; preserve the original equality and live node read order within branches.",
+    "measured": "S022 M004 composite versus S021: +0.9719%, 6/6 paired wins,\n90% interval [+0.855, +1.020]. This component has no isolated\nofficial estimate; the grouped result must not be added to other gains.",
+    "assumptions": "pure predicates and unchanged equality/root/field access order. This\npatch depends on the earlier named copy predicate used by Call dispatch.",
+    "evidence": [
+      "/opt/zkgolf/corpus/Leagues/scouts/S022-END/ASTRA-FINDINGS.md"
+    ],
+    "files": [
+      "astroid/astroid/brain/brain_builtin_inference.py"
+    ],
+    "added": 14,
+    "removed": 2
+  },
+  {
+    "number": 17,
+    "patch": "0017-astroid-root-loop.patch",
+    "subject": "astroid: unroll the root-parent loop without coalescing reads",
+    "mechanism": "Perform two ordinary parent-chain loop steps per outer iteration.",
+    "necessary": "each parent read and truth test remains in the original order; the\nsecond step executes only if its own parent truth test succeeds.",
+    "measured": "S022 M004 composite versus S021: +0.9719%, 6/6 paired wins,\n90% interval [+0.855, +1.020]. This component has no isolated\nofficial estimate; the grouped result must not be added to other gains.",
+    "assumptions": "no parent memo or merged descriptor access; existing acyclic-chain\nassumptions and Module assertion are unchanged.",
+    "evidence": [
+      "/opt/zkgolf/corpus/Leagues/scouts/S022-END/ASTRA-FINDINGS.md"
+    ],
+    "files": [
+      "astroid/astroid/nodes/node_ng.py"
+    ],
+    "added": 5,
+    "removed": 0
+  },
+  {
+    "number": 18,
+    "patch": "0018-astroid-metaclass-seen-set.patch",
+    "subject": "astroid: construct the initial metaclass seen set with its first item",
+    "mechanism": "Use {self} for the initial native seen set, retaining custom set factories.",
+    "necessary": "seen must be absent and the live set factory must be the exact native\nset; otherwise preserve set construction and add().",
+    "measured": "S022 M004 composite versus S021: +0.9719%, 6/6 paired wins,\n90% interval [+0.855, +1.020]. This component has no isolated\nofficial estimate; the grouped result must not be added to other gains.",
+    "assumptions": "native set hashing/insertion; an existing seen set still receives\nthe original add and custom factories retain their sequence.",
+    "evidence": [
+      "/opt/zkgolf/corpus/Leagues/scouts/S022-END/ASTRA-FINDINGS.md"
+    ],
+    "files": [
+      "astroid/astroid/nodes/scoped_nodes/scoped_nodes.py"
+    ],
+    "added": 9,
+    "removed": 2
+  },
+  {
+    "number": 19,
+    "patch": "0019-pylint-install-reassignment-predicates.patch",
+    "subject": "pylint: install namespace-first reassignment checks after discovery",
+    "mechanism": "Add the inherited reassignment helper as its own inert module and install\nit after checker/plugin discovery, matching the promoted runtime tree.",
+    "necessary": "a namespace entry satisfying the original line/scope conditions is a\npositive witness; nested-scope interiors cannot contribute same-scope matches.\nAbsence falls back to scope-identity-pruned descent, never a negative cache.",
+    "measured": "S007: 138,390 corpus queries over 249 files plus 26 adversarial forms,\nzero disagreements; M003 composite screen +0.6554% (2/2). S016 removal\n-0.9956% (0/6). S018 explicit installation is lifecycle maintenance, with\nno isolated speed claim.",
+    "assumptions": "normal namespace reachability; detached namespace entries are a known\nBASE limitation. Importing the helper is inert; installation happens only at\nthe checker-discovery lifecycle boundary. Existing isinstance semantics remain.",
+    "evidence": [
+      "/opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/knowledge/S007.md",
+      "/opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/knowledge/S015.md",
+      "/opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/knowledge/S018.md"
+    ],
+    "files": [
+      "pylint/pylint/checkers/__init__.py",
+      "pylint/pylint/checkers/_b24_reassign.py"
+    ],
+    "added": 130,
+    "removed": 0
+  },
+  {
+    "number": 20,
+    "patch": "0020-pylint-scalar-defaults.patch",
+    "subject": "pylint: skip dangerous-default inference for exact immutable scalars",
+    "mechanism": "Reject exact Const nodes containing allowlisted immutable scalar types.",
+    "necessary": "an exact scalar Const with _explicit_inference is None cannot be an\ninstance of the mutable default types checked below; subclasses and tips infer.",
+    "measured": "S020 composite +2.2089% (42/42) included the Call index. Counts were\n2,928 defaults, 2,746 admissions and 182 fallbacks; no isolated official gain.",
+    "assumptions": "exact node and scalar types and no explicit inference; all remaining\ndefaults keep the original safe_infer path.",
+    "evidence": [
+      "/opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/knowledge/S020.md"
+    ],
+    "files": [
+      "pylint/pylint/checkers/base/basic_checker.py"
+    ],
+    "added": 17,
+    "removed": 0
+  },
+  {
+    "number": 21,
+    "patch": "0021-pylint-protocol-return-inference.patch",
+    "subject": "pylint: infer method returns only when a protocol check consumes them",
+    "mechanism": "Hoist protocol-map membership and non-ellipsis body tests before return\ninference, keeping the signature-check path unchanged.",
+    "necessary": "only a named enabled protocol check with a non-ellipsis body consumes\nthe inferred return value in the original conjunction.",
+    "measured": "S015 confirmed +1.2403% (41/42), RSS saved 1.3487%, versus its incumbent.\nRole counters: 560 to 35 inference-site calls; NodeNG.infer 153,897 to 146,332.\nThe counter phase is not identified in the digest.",
+    "assumptions": "the hoisted checks and skipped unused inference have no required\nside effects. BASE has no extra explicit-inference admission here; custom\ncallback/exception equivalence is not asserted.",
+    "evidence": [
+      "/opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/knowledge/S015.md"
+    ],
+    "files": [
+      "pylint/pylint/checkers/classes/special_methods_checker.py"
+    ],
+    "added": 10,
+    "removed": 8
+  },
+  {
+    "number": 22,
+    "patch": "0022-pylint-timeout-callsite.patch",
+    "subject": "pylint: build timeout call sites only for configured callees",
+    "mechanism": "Infer the callee as before, then delay argument expansion until its\nqualified name belongs to the configured timeout-method set.",
+    "necessary": "an unconfigured callee cannot emit missing-timeout; the expanded\nCallSite data has no consumer on that branch.",
+    "measured": "S016 promoted composite +0.2790% versus its incumbent; the knowledge\ndigest attributes the placement mechanism but does not isolate this exact hunk\nfrom all carried changes.",
+    "assumptions": "callee identity checks and unused argument expansion are pure within\nthe checker contract; custom observable inference callbacks need separate review.",
+    "evidence": [
+      "/opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/knowledge/S016.md"
+    ],
+    "files": [
+      "pylint/pylint/checkers/method_args.py"
+    ],
+    "added": 24,
+    "removed": 12
+  },
+  {
+    "number": 23,
+    "patch": "0023-pylint-modified-iteration-hoists.patch",
+    "subject": "pylint: test mutation method and receiver names before inference",
+    "mechanism": "Hoist existing list/set modifier spelling and receiver-name comparisons\nbefore inference whose result cannot satisfy the final conjunction.",
+    "necessary": "both the accepted mutator spelling and receiver-name equality are\nrequired by the original diagnostic condition.",
+    "measured": "Carried BASE component, no isolated positive result in the supplied\nledger. S018 broader variants were negative (-0.1493%, 1/3) and are not this\npatch's performance evidence.",
+    "assumptions": "pure AST field reads and unobserved skipped inference; preserved\nBASE checks use isinstance. This packaging adds no broader guard.",
+    "evidence": [
+      "/opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/knowledge/S018.md",
+      "/opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/knowledge/S021.md"
+    ],
+    "files": [
+      "pylint/pylint/checkers/modified_iterating_checker.py"
+    ],
+    "added": 8,
+    "removed": 10
+  },
+  {
+    "number": 24,
+    "patch": "0024-pylint-nested-min-max.patch",
+    "subject": "pylint: require a positional Call before checking nested min or max",
+    "mechanism": "Check for any positional Call argument before resolving the outer callee.",
+    "necessary": "get_redundant_calls can return only positional Call arguments; with\nnone present its result is necessarily empty.",
+    "measured": "Retained BASE hunk, not a proven gain. S016 census found zero avoided\nsafe_infer misses in all seven phases; web 3,437/3,437, rich 3,882/3,882,\nstartup 3/3 were cache hits. Guard cost 346-481 ns exceeded 250-274 ns hits.\nThe removal screen was +0.1966% (4/6), not a confirmed isolated result.",
+    "assumptions": "ordinary traversal and pure unused inference; existing isinstance\nadmission is retained. Keep this uncertain/negative evidence visible upstream.",
+    "evidence": [
+      "/opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/knowledge/S016.md"
+    ],
+    "files": [
+      "pylint/pylint/checkers/nested_min_max.py"
+    ],
+    "added": 14,
+    "removed": 0
+  },
+  {
+    "number": 25,
+    "patch": "0025-pylint-list-literal-render.patch",
+    "subject": "pylint: reject impossible list literal spellings before rendering",
+    "mechanism": "Avoid rendering calls whose exact callee shape or nonempty arguments\ncannot produce list().",
+    "necessary": "the native renderer of a non-list Name or any Attribute cannot equal\nlist(); positional or keyword arguments necessarily contribute rendered text.",
+    "measured": "Inherited BASE hunk. S019 had 51/51 and 15/15 matching ordinary cases;\nS020 records successful integration. No isolated timing is established.",
+    "assumptions": "native renderer behavior; customized as_string implementations are\nnot proved equivalent by exact callee-type tests. No inference result is cached.",
+    "evidence": [
+      "/opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/knowledge/S019.md",
+      "/opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/knowledge/S020.md"
+    ],
+    "files": [
+      "pylint/pylint/checkers/refactoring/refactoring_checker.py"
+    ],
+    "added": 9,
+    "removed": 0
+  },
+  {
+    "number": 26,
+    "patch": "0026-pylint-index-error-receiver.patch",
+    "subject": "pylint: require a direct container receiver before slice inference",
+    "mechanism": "Hoist the original potential-index-error receiver test ahead of slice\ninference, leaving admitted List/Tuple checking unchanged.",
+    "necessary": "the downstream checker only reports direct List/Tuple receivers, so\nother receiver classes cannot consume the inferred slice.",
+    "measured": "Carried in BASE and the S018 composite (+0.5565%, 40/42), without\npositive isolated attribution. An isolated web role experiment was -2.5986%\n(0/2); composite timing must not relabel that negative as a component gain.",
+    "assumptions": "pure skipped slice inference; BASE retains isinstance and has no\nadditional explicit-tip guard. Custom hook exception behavior is a known limit.",
+    "evidence": [
+      "/opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/knowledge/S018.md"
+    ],
+    "files": [
+      "pylint/pylint/checkers/variables.py"
+    ],
+    "added": 6,
+    "removed": 0
+  },
+  {
+    "number": 27,
+    "patch": "0027-pylint-release-tokens.patch",
+    "subject": "pylint: release the local token sequence before the AST walk",
+    "mechanism": "Delete the linter frame's token binding once raw/token checkers finish.",
+    "necessary": "no subsequent statement in the frame reads tokens; other holders\nretain their own references, so this releases only the exhausted local owner.",
+    "measured": "S001 three-round diagnostic RSS saved 4.679% (web 262.9 vs 275.8 MB);\nM003 composite screen +0.7128% (2/2). These historical values do not establish\na fresh marginal effect on M006.",
+    "assumptions": "normal checker ownership and no dependence on an exhausted private\nframe local remaining alive during the AST walk.",
+    "evidence": [
+      "/opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/knowledge/S001.md"
+    ],
+    "files": [
+      "pylint/pylint/lint/pylinter.py"
+    ],
+    "added": 5,
+    "removed": 0
+  },
+  {
+    "number": 28,
+    "patch": "0028-astroid-inline-path-restore-construction.patch",
+    "subject": "astroid: inline native path-restore construction",
+    "mechanism": "Inline the two transient helper calls used to create and enter the exact native _PathRestore while leaving its exception-owning __exit__ unchanged.",
+    "necessary": "the exact native context and restore implementation perform the same stores and set snapshot; custom context/restore paths retain their existing fallback.",
+    "measured": "S023 measured a 0.050 ms startup cost rather than a speed gain. The retained reason is correctness: the W148 witness recovered exactly two recursion frames and repaired the S022 headroom regression. This is a repair with no performance claim.",
+    "assumptions": "exact native InferenceContext/_PathRestore only; recursion equivalence is witnessed on the pinned runtime, not asserted for every Python version.",
+    "evidence": [
+      "/opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/T4/S023/M001/candidate-team/FACTORING.md"
+    ],
+    "files": [
+      "astroid/astroid/context.py",
+      "astroid/astroid/nodes/scoped_nodes/scoped_nodes.py"
+    ],
+    "added": 11,
+    "removed": 4
+  },
+  {
+    "number": 29,
+    "patch": "0029-astroid-restore-assignattr-queue-order.patch",
+    "subject": "astroid: enqueue delayed AssignAttr before visiting its receiver",
+    "mechanism": "Restore stock construction order by queueing an AssignAttr before recursively visiting its receiver expression.",
+    "necessary": "the append does not depend on receiver construction, while nested AssignAttr nodes must enter the delayed queue after their containing assignment.",
+    "measured": "No work is added or removed. The H043 witness changes igetattr order from the S022 [1, 2] residue back to stock-exact [2, 1]; this is a semantic repair, not a speed claim.",
+    "assumptions": "the delayed queue is consumed only after the complete module walk, as in the stock rebuilder lifecycle.",
+    "evidence": [
+      "/opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/T4/S023/M001/candidate-team/FACTORING.md"
+    ],
+    "files": [
+      "astroid/astroid/rebuilder.py"
+    ],
+    "added": 5,
+    "removed": 1
+  },
+  {
+    "number": 30,
+    "patch": "0030-astroid-record-rare-module-nodes.patch",
+    "subject": "astroid: record rare statement presence during module construction",
+    "mechanism": "Record Global, Nonlocal and With presence while rebuilding a module, repair the record on transform grafts, and let checker consumers skip impossible subtree walks.",
+    "necessary": "a completed exact Module rebuild with no recorded node of the required class cannot contain that class; hand-built/incomplete modules and grafts retain conservative scans.",
+    "measured": "The integrated S023 witnesses found zero unsound absence claims across all seven phases. Before the statement-free follow-up, the repair scanned 25,568 graft nodes on jinja2; the checker guards retired large subtree walks but no isolated whole-command effect is claimed.",
+    "assumptions": "exact native node classes and grammar-shaped trees; transform replacements are rescanned, and any unreadable/incomplete record falls back to stock traversal.",
+    "evidence": [
+      "/opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/T4/S023/M001/candidate-team/FACTORING.md",
+      "/opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/T4/S023/M003/candidate-team/FACTORING-TABLE.md"
+    ],
+    "files": [
+      "astroid/astroid/nodes/scoped_nodes/scoped_nodes.py",
+      "astroid/astroid/rebuilder.py",
+      "astroid/astroid/transforms.py",
+      "pylint/pylint/checkers/base/basic_error_checker.py",
+      "pylint/pylint/checkers/base/function_checker.py",
+      "pylint/pylint/checkers/variables.py"
+    ],
+    "added": 133,
+    "removed": 2
+  },
+  {
+    "number": 31,
+    "patch": "0031-astroid-skip-statement-free-graft-scans.patch",
+    "subject": "astroid: skip rare-node scans for statement-free replacements",
+    "mechanism": "Before finding the host module, reject exact expression replacement classes whose grammar cannot contain Global, Nonlocal or With statements.",
+    "necessary": "Call, Subscript, Attribute, Name and Const fields contain expressions only; no Python expression form contains a statement, while subclasses are declined.",
+    "measured": "On web this retired 73,491 scan visits and 11,681 root walks; only 81 graft scans remained. The exact integrated tree was parity-clean, but this component has no isolated whole-command confirmation.",
+    "assumptions": "exact node types and normal Astroid field grammar; a hand-mutated expression holding a statement violates the declared grammar boundary and is not admitted.",
+    "evidence": [
+      "/opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/T4/S023/M001/candidate-team/FACTORING.md"
+    ],
+    "files": [
+      "astroid/astroid/transforms.py"
+    ],
+    "added": 28,
+    "removed": 1
+  },
+  {
+    "number": 32,
+    "patch": "0032-pylint-use-rare-node-bits-in-function-exit.patch",
+    "subject": "pylint: avoid empty Global and Nonlocal walks at function exit",
+    "mechanism": "Use the completed module rare-node record to replace two full _flattened_scope_names walks with empty sets when absence is proved.",
+    "necessary": "a completed module with no Global or Nonlocal node has none in any function subtree, so the corresponding flattened result is necessarily empty.",
+    "measured": "S023 counted 88,748 visits avoided on web and 95,883 on rich, with zero violations over 5,147 executed admissions; no isolated whole-command percentage is assigned.",
+    "assumptions": "requires the preceding completed-module record; other roots and unreadable records run the original walks.",
+    "evidence": [
+      "/opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/T4/S023/M001/candidate-team/FACTORING.md"
+    ],
+    "files": [
+      "pylint/pylint/checkers/variables.py"
+    ],
+    "added": 19,
+    "removed": 2
+  },
+  {
+    "number": 33,
+    "patch": "0033-astroid-memoize-exception-subclass-decision.patch",
+    "subject": "astroid: memoize the exception-subclass decision by tree generation",
+    "mechanism": "Keep the boolean extracted by instantiate_class from a C3 linearisation, keyed to the structural generation, while still returning a fresh Instance each time.",
+    "necessary": "instantiate_class takes no context and consumes only whether an ancestor name is an exception base; a generation change invalidates that derived fact.",
+    "measured": "S023 observed 1,196 hits from 1,692 calls with 218 stale reads correctly rejected. With the later MRO memo present its in-situ value was +0.043% of web; that interaction means it must not be added to the MRO result.",
+    "assumptions": "fresh returned object identity is preserved; cache validity relies on the structural generation mechanisms added in the following patches.",
+    "evidence": [
+      "/opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/T4/S023/M001/candidate-team/FACTORING.md",
+      "/opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/T4/S023/M003/candidate-team/FACTORING-TABLE.md"
+    ],
+    "files": [
+      "astroid/astroid/context.py",
+      "astroid/astroid/nodes/scoped_nodes/scoped_nodes.py"
+    ],
+    "added": 52,
+    "removed": 6
+  },
+  {
+    "number": 34,
+    "patch": "0034-astroid-guard-lexical-self-inference-tips.patch",
+    "subject": "astroid: decline lexical self ownership when inference tips are present",
+    "mechanism": "Add explicit-inference guards to the lexical self-owner fast path that bypasses receiver inference.",
+    "necessary": "a registered inference tip can replace the inferred receiver owner, so absence of an explicit tip is necessary before lexical ownership can stand in for inference.",
+    "measured": "The guard lost zero admissions of 1,808/1,094/2,599 on werkzeug/click/web and costs about 0.0004% by counted slot loads; its main value is repairing the contract boundary.",
+    "assumptions": "the zero-admission cost is corpus-specific; any tipped receiver takes the stock inference path.",
+    "evidence": [
+      "/opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/T4/S023/M002/candidate-team/FACTORING-M002.md"
+    ],
+    "files": [
+      "astroid/astroid/builder.py"
+    ],
+    "added": 20,
+    "removed": 1
+  },
+  {
+    "number": 35,
+    "patch": "0035-astroid-prefilter-class-qualified-names.patch",
+    "subject": "astroid: test ClassDef names before constructing qualified names",
+    "mechanism": "Use exact tail/full-name sets as necessary conditions before five ClassDef qname comparisons for builtins.object and typing.Generic.",
+    "necessary": "qname is either name or a dotted prefix ending in name, so equality to a fixed qualified name requires name to equal its tail or the entire qualified string.",
+    "measured": "A same-tree toggle read +0.1083%/+0.1402% on web (11/20, interval crossing zero) while avoiding 95,130 qname calls per web phase; this remains rider-scale evidence.",
+    "assumptions": "only ClassDef receivers are admitted; Module and other receiver semantics are unchanged.",
+    "evidence": [
+      "/opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/T4/S023/M002/candidate-team/FACTORING-M002.md",
+      "/opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/T4/S023/M003/candidate-team/FACTORING-TABLE.md"
+    ],
+    "files": [
+      "astroid/astroid/nodes/scoped_nodes/scoped_nodes.py"
+    ],
+    "added": 29,
+    "removed": 5
+  },
+  {
+    "number": 36,
+    "patch": "0036-astroid-advance-generation-for-in-place-transforms.patch",
+    "subject": "astroid: advance structural generation for in-place transforms",
+    "mechanism": "Advance the private structural generation when a transform callback returns None after mutating in place, without clearing the upstream inference cache.",
+    "necessary": "a None-returning callback can change inputs to the two derived memos without passing through replacement invalidation; moving the private generation retires those facts.",
+    "measured": "The failing/repaired witness changed a stale False answer to the fresh True answer. Counts were 80 in-place advances against 11,762 replacement advances on web; no speed gain is claimed.",
+    "assumptions": "callbacks that mutate the tree through paths which trigger neither transform branch nor manager clear remain outside this generation protocol.",
+    "evidence": [
+      "/opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/T4/S023/M002/candidate-team/FACTORING-M002.md",
+      "/opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/T4/S023/M003/candidate-team/FACTORING-TABLE.md"
+    ],
+    "files": [
+      "astroid/astroid/context.py",
+      "astroid/astroid/nodes/scoped_nodes/scoped_nodes.py",
+      "astroid/astroid/transforms.py"
+    ],
+    "added": 46,
+    "removed": 4
+  },
+  {
+    "number": 37,
+    "patch": "0037-astroid-memoize-context-free-mro.patch",
+    "subject": "astroid: memoize context-free ClassDef linearisation",
+    "mechanism": "Cache context-free C3 MRO lists by structural generation, copy on hit and miss, bypass every supplied context, and never cache MroError.",
+    "necessary": "only context=None asks the same question independent of path, boundnode, callcontext and constraints; the generation covers the same tree dependency set as the exception memo.",
+    "measured": "The same-tree web toggle read mean +1.41%, 10/12 wins, 95% CI [+0.60,+2.22], with 18,680 audited hits and zero divergences across all phases/extensions. Retained state was about 164 KiB on web.",
+    "assumptions": "callers continue to own fresh lists; context-carrying calls and MroError use stock paths. Re-parenting inside infer without a generation event is the stated residual.",
+    "evidence": [
+      "/opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/T4/S023/M002/candidate-team/FACTORING-M002.md",
+      "/opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/T4/S023/M003/candidate-team/FACTORING-TABLE.md"
+    ],
+    "files": [
+      "astroid/astroid/nodes/scoped_nodes/scoped_nodes.py"
+    ],
+    "added": 38,
+    "removed": 1
+  },
+  {
+    "number": 38,
+    "patch": "0038-astroid-serve-mro-memo-inside-recursion.patch",
+    "subject": "astroid: serve the context-free MRO memo inside recursion",
+    "mechanism": "Move the generation-keyed MRO lookup into _compute_mro so recursive linearisations can reuse context-free results, while observing chain cuts.",
+    "necessary": "a stored cut-free list can serve a caller only when its reached-class set is disjoint from the caller chain; copies preserve caller ownership.",
+    "measured": "S023 removed 3,397 real linearisations on web (9,543 to 6,146). The in-situ toggle read +0.15% pooled median at 19/32 pairs, inside the control scale; zero audited inner-serve divergences were found.",
+    "assumptions": "context-carrying calls bypass; MroError is not cached; chain independence is observed with the cut counter rather than inferred from class shape.",
+    "evidence": [
+      "/opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/T4/S023/M003/candidate-team/FACTORING-TABLE.md"
+    ],
+    "files": [
+      "astroid/astroid/nodes/scoped_nodes/scoped_nodes.py"
+    ],
+    "added": 84,
+    "removed": 29
+  },
+  {
+    "number": 39,
+    "patch": "0039-astroid-advance-generation-for-in-body-typing-tips.patch",
+    "subject": "astroid: advance structural generation for in-body typing tips",
+    "mechanism": "Advance the structural generation at four brain_typing sites that assign _explicit_inference from inside inference bodies.",
+    "necessary": "those assignments change later inference without registering a transform or returning a replacement, so no existing invalidation event covers them.",
+    "measured": "The web census found 25 such assignments against 11,842 existing generation moves (0.2% additional flushes). This is a contract repair with no isolated speed claim.",
+    "assumptions": "limited to the four witnessed built-in typing sites; third-party direct assignments must arrange their own cache invalidation.",
+    "evidence": [
+      "/opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/T4/S023/M003/candidate-team/FACTORING-TABLE.md"
+    ],
+    "files": [
+      "astroid/astroid/brain/brain_typing.py",
+      "astroid/astroid/context.py"
+    ],
+    "added": 32,
+    "removed": 1
+  },
+  {
+    "number": 40,
+    "patch": "0040-astroid-refuse-chain-dependent-mro-stores.patch",
+    "subject": "astroid: refuse chain-dependent MRO memo stores",
+    "mechanism": "Record whether an inner MRO computation started chainless or cut against its incoming chain, and store only results that are valid as the class-owned answer.",
+    "necessary": "a computation from a non-empty caller chain that cuts a cycle may produce that caller\u2019s abbreviated answer; only an empty incoming chain or a cut-free computation can be stored.",
+    "measured": "The guard costs one comparison per store and refused zero corpus stores. A later S023 M004 synthetic cross-module rebinding witness exercised the refusing branch and preserved the fresh chainless answer.",
+    "assumptions": "the cut counter covers the two explicit base-chain cut sites in _inferred_bases and _compute_mro; other mutation residuals remain generation-bound.",
+    "evidence": [
+      "/opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/T4/S023/M003/candidate-team/FACTORING-TABLE.md",
+      "/opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/T4/S023/M004/candidate-team/LEDGER.md"
+    ],
+    "files": [
+      "astroid/astroid/nodes/scoped_nodes/scoped_nodes.py"
+    ],
+    "added": 46,
+    "removed": 7
+  },
+  {
+    "number": 41,
+    "patch": "0041-pylint-prefilter-bidirectional-unicode-lines.patch",
+    "subject": "pylint: prefilter lines before bidirectional Unicode searches",
+    "mechanism": "Build a per-codec plan with a necessary byte prefilter and encoded bidi markers, so ordinary lines skip ten Python containment scans.",
+    "necessary": "if an encoded dangerous marker is present, its selected byte must also be present; a failed byte test can reject only impossible lines.",
+    "measured": "S023 measured +0.4\u20130.8% of web in situ, with 33 differential lines and zero mismatches. This is component evidence, not the +2.6590% S023 composite.",
+    "assumptions": "BIDI_UNICODE must not mutate during one file scan; unsupported codecs decline to the original encoded-marker loop.",
+    "evidence": [
+      "/opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/T4/S023/M004/candidate-team/LEDGER.md"
+    ],
+    "files": [
+      "pylint/pylint/checkers/unicode.py"
+    ],
+    "added": 116,
+    "removed": 14
+  },
+  {
+    "number": 42,
+    "patch": "0042-pylint-skip-unused-compare-inference.patch",
+    "subject": "pylint: skip Compare inference whose value has no consumer",
+    "mechanism": "Set inferred to None for an exact untipped Compare at the constant-test checker site where the inferred value cannot drive either diagnostic.",
+    "necessary": "under this guard Compare inference yields only Const or Uninferable, while the only reader acts on other const_nodes members; explicit tips and subclasses are declined.",
+    "measured": "The corrected estimate is about 22 ms on werkzeug, not the withdrawn 89 ms. Audits covered 2,611 nodes over four phases with zero consumer-visible divergences.",
+    "assumptions": "the observed Compare._infer yield set is a versioned Astroid-internal contract; exact type and _explicit_inference guards preserve extensions.",
+    "evidence": [
+      "/opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/T4/S023/M004/candidate-team/LEDGER.md"
+    ],
+    "files": [
+      "pylint/pylint/checkers/base/basic_checker.py"
+    ],
+    "added": 24,
+    "removed": 1
+  },
+  {
+    "number": 43,
+    "patch": "0043-astroid-cache-sibling-package-test.patch",
+    "subject": "astroid: cache the sibling-package existence answer per module",
+    "mechanism": "Retain the first answer to the repeated dirname(path[0])/__init__.py existence test on a Module and reuse it for later relative-name resolution.",
+    "necessary": "for a fixed built Module path, every later query asks the identical filesystem question; modules without a usable path retain the ordinary check.",
+    "measured": "Inherited in S024 M001\u2019s +0.4588% six-win composite with the encoding prefilters; there is no isolated timing for this cache.",
+    "assumptions": "filesystem changes to a package __init__.py after the first query are not observed during that module lifetime, matching the command-oriented workload boundary.",
+    "evidence": [
+      "/opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/T2/S024/M002/candidate-team/LEDGER.md"
+    ],
+    "files": [
+      "astroid/astroid/nodes/scoped_nodes/scoped_nodes.py"
+    ],
+    "added": 36,
+    "removed": 1
+  },
+  {
+    "number": 44,
+    "patch": "0044-pylint-skip-empty-encoding-checks.patch",
+    "subject": "pylint: skip encoding work when empty decode proves it unobservable",
+    "mechanism": "For the exact EncodingChecker, resolve the codec once and remember when a module\u2019s encoding work cannot produce an observable effect.",
+    "necessary": "the original loop can report or raise only after codec lookup succeeds; when the exact checker\u2019s prior per-module answer proves no work, repeating it is unnecessary.",
+    "measured": "Part of S024 M001\u2019s +0.4588% (6/6) composite; the review names this empty-decode codec guard but provides no isolated whole-command estimate.",
+    "assumptions": "checker subclasses, unknown codecs, concurrent file replacement and unlinked-file shapes retain the reference path or the already-documented command snapshot semantics.",
+    "evidence": [
+      "/opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/T2/S024/M002/candidate-team/LEDGER.md"
+    ],
+    "files": [
+      "pylint/pylint/checkers/misc.py"
+    ],
+    "added": 65,
+    "removed": 0
+  },
+  {
+    "number": 45,
+    "patch": "0045-pylint-prefilter-unicode-whole-buffer.patch",
+    "subject": "pylint: prefilter Unicode checks with an exact whole-buffer scan",
+    "mechanism": "Use an exact-type, allowlisted-codec whole-buffer admission scan before the Unicode checker\u2019s per-line decode and marker loop.",
+    "necessary": "if none of the encoded marker bytes occurs in the complete buffer, no line-level scan can report one; every uncertain stream, codec or checker shape falls back.",
+    "measured": "Included in S024 M001\u2019s +0.4588% (6/6) composite. The season review calls it an exact UTF-8 whole-buffer prefilter; no isolated percentage is claimed.",
+    "assumptions": "exact built-in stream/checker shapes and allowlisted codecs only; seek/position and decode behavior are preserved on every declined case.",
+    "evidence": [
+      "/opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/T2/S024/M002/candidate-team/LEDGER.md"
+    ],
+    "files": [
+      "pylint/pylint/checkers/unicode.py"
+    ],
+    "added": 310,
+    "removed": 0
+  },
+  {
+    "number": 46,
+    "patch": "0046-pylint-reuse-token-wrapper.patch",
+    "subject": "pylint: reuse one TokenWrapper for a module token pass",
+    "mechanism": "Construct one read-only TokenWrapper before the line loop instead of one per indent/dedent event.",
+    "necessary": "TokenWrapper stores only the unchanged token list and neither consumer writes per-line state to it, so every construction would expose the same view.",
+    "measured": "S024 priced this below the private lane\u2019s resolution (about 0.03% of web by a later checkpoint); it is retained on the ownership/count argument, not a standalone speed claim.",
+    "assumptions": "TokenWrapper remains read-only and the tokens binding is not rebound or mutated during the loop; future per-wrapper state would invalidate the reuse.",
+    "evidence": [
+      "/opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/T2/S024/M002/candidate-team/LEDGER.md",
+      "/opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/T2/S024/M003/candidate-team/LEDGER.md"
+    ],
+    "files": [
+      "pylint/pylint/checkers/format.py"
+    ],
+    "added": 7,
+    "removed": 2
+  },
+  {
+    "number": 47,
+    "patch": "0047-pylint-gate-trailing-comma-check.patch",
+    "subject": "pylint: require a comma spelling before trailing-comma analysis",
+    "mechanism": "Check the current token string before calling _is_trailing_comma for every token.",
+    "necessary": "_is_trailing_comma can return true only when exact_type is COMMA, and comma is the only runtime exact-token spelling mapping to COMMA.",
+    "measured": "The census retired 188,629 of 197,687 calls over 83 files. Later in-situ pricing assigned about 15.22 ms of a web token pass; the component remains below a confirmed whole-command effect.",
+    "assumptions": "runtime token.EXACT_TOKEN_TYPES keeps comma as the unique COMMA spelling; unusual f-string comma text is admitted and rejected by the original callee.",
+    "evidence": [
+      "/opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/T2/S024/M002/candidate-team/LEDGER.md",
+      "/opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/T2/S024/M003/candidate-team/LEDGER.md"
+    ],
+    "files": [
+      "pylint/pylint/checkers/refactoring/refactoring_checker.py"
+    ],
+    "added": 14,
+    "removed": 3
+  },
+  {
+    "number": 48,
+    "patch": "0048-pylint-remove-dead-format-line-list.patch",
+    "subject": "pylint: stop building an unread local line list",
+    "mechanism": "Keep the visited-line writes in FormatChecker.visit_default but remove the local stripped-source list which is never read before the function returns.",
+    "necessary": "the loop\u2019s only live effect is updating _visited_lines; neither the local list nor the corresponding _lines lookups have a consumer.",
+    "measured": "S024 recorded this as unpriced and below the private control band; it ships from a direct liveness argument, not a claimed percentage.",
+    "assumptions": "FormatChecker subclasses cannot observe a function local; _visited_lines ordering and contents remain unchanged.",
+    "evidence": [
+      "/opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/T2/S024/M003/candidate-team/LEDGER.md"
+    ],
+    "files": [
+      "pylint/pylint/checkers/format.py"
+    ],
+    "added": 5,
+    "removed": 5
+  },
+  {
+    "number": 49,
+    "patch": "0049-astroid-reject-missing-directory-entries.patch",
+    "subject": "astroid: reject impossible file probes from cached directory listings",
+    "mechanism": "Cache exact and case-folded directory listings and use them only to reject an ASCII basename that cannot exist before falling through to os.path.isfile.",
+    "necessary": "absence from both listing forms is necessary on supported single-separator filesystems; present, ambiguous, non-ASCII and unlistable cases retain the real filesystem query.",
+    "measured": "Seven-phase same-tree brackets totalled 24.22 ms saved; web was 4.81\u20136.41 ms depending on the same-job run. The identical-arm null moved \u22120.754 to +0.466 ms, so the report keeps the measured range rather than a synthetic percentage.",
+    "assumptions": "disabled when os.altsep is present; Unicode-normalisation ambiguity declines; manager clear_cache invalidates listings, while direct private cache clearing does not.",
+    "evidence": [
+      "/opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/T2/S024/M004/candidate-team/LEDGER.md"
+    ],
+    "files": [
+      "astroid/astroid/manager.py",
+      "astroid/astroid/modutils.py"
+    ],
+    "added": 186,
+    "removed": 1
+  },
+  {
+    "number": 50,
+    "patch": "0050-pylint-hoist-fixme-option-read.patch",
+    "subject": "pylint: read the fixme-in-docstring option once per token pass",
+    "mechanism": "Bind check_fixme_in_docstring before the EncodingChecker token loop instead of following linter.config on each non-comment token.",
+    "necessary": "configuration cannot change inside this synchronous loop and the adjacent notes option is already owned at the same scope.",
+    "measured": "Same-tree in-situ pricing was 5.30 ms on web and 26.40 ms over seven phases; the simplified replay understated the removed attribute-chain work.",
+    "assumptions": "the linter configuration object is stable for one process_tokens call.",
+    "evidence": [
+      "/opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/T2/S024/M004/candidate-team/LEDGER.md"
+    ],
+    "files": [
+      "pylint/pylint/checkers/misc.py"
+    ],
+    "added": 17,
+    "removed": 1
+  },
+  {
+    "number": 51,
+    "patch": "0051-pylint-bind-pragma-token-constants.patch",
+    "subject": "pylint: bind pragma token constants once per pass",
+    "mechanism": "Bind NL/NEWLINE, COMMENT and OPTION_PO.search before the pragma token loop while preserving every saw_newline update.",
+    "necessary": "these module constants and bound search function cannot change within the synchronous loop, and every token follows the same branches in the same order.",
+    "measured": "The transcribed real-token loop saved 33.59 ns/token; same-tree in-situ brackets totalled 17.47 ms over seven phases (3.21 ms on web).",
+    "assumptions": "module globals are assumed stable during one call; the fuller comment-first shortcut was deliberately not taken because pragma bookkeeping is observable.",
+    "evidence": [
+      "/opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/T2/S024/M004/candidate-team/LEDGER.md"
+    ],
+    "files": [
+      "pylint/pylint/lint/message_state_handler.py"
+    ],
+    "added": 18,
+    "removed": 3
+  },
+  {
+    "number": 52,
+    "patch": "0052-pylint-close-owned-reporter-files.patch",
+    "subject": "pylint: close owned reporter files on the exit path",
+    "mechanism": "Record output-file closers on PyLinter and invoke them before an exit=True run exits, independent of later reporter replacement.",
+    "necessary": "every non-empty output file is opened by _load_reporters and every exit=True path after report generation passes this point; the linter object itself cannot be swapped by a plugin.",
+    "measured": "This is a correctness prerequisite for fast exit, not a speed claim. Four module/console and reporter-swap arms wrote byte-identical output; without it small fast-exit reports lost all file bytes.",
+    "assumptions": "exit=False embedders retain ownership; third-party files known only to plugin finalizers remain outside this mechanism.",
+    "evidence": [
+      "/opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/T2/S024/M003/candidate-team/LEDGER.md",
+      "/opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/T2/S024/M004/candidate-team/LEDGER.md"
+    ],
+    "files": [
+      "pylint/pylint/lint/pylinter.py",
+      "pylint/pylint/lint/run.py"
+    ],
+    "added": 78,
+    "removed": 0
+  },
+  {
+    "number": 53,
+    "patch": "0053-astroid-retain-only-derived-line-positions.patch",
+    "subject": "astroid: retain only derived source-line answers",
+    "mechanism": "Serve direct fromlineno/tolineno and six block-start aliases without instance cache entries, retaining only answers that required a descendant walk.",
+    "necessary": "direct source fields already own the answer; only a computed descendant result avoids future work, and non-data descriptors preserve caller assignments as authoritative.",
+    "measured": "S025\u2019s confirmed composite was +2.8429% at 42/42; this L1 family was not isolated in that confirmation. Witnesses showed direct reads allocate no cache entries and preserve values/assignment priority.",
+    "assumptions": "descriptor precedence and integer value are preserved; identity of newly returned ints is not promised beyond Python\u2019s ordinary field values.",
+    "evidence": [
+      "/opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/TA/S025/M001/experiments-B02/INTEGRATION-LEDGER.md"
+    ],
+    "files": [
+      "astroid/astroid/nodes/_base_nodes.py",
+      "astroid/astroid/nodes/node_classes.py",
+      "astroid/astroid/nodes/node_ng.py"
+    ],
+    "added": 59,
+    "removed": 19
+  },
+  {
+    "number": 54,
+    "patch": "0054-pylint-index-trailing-comma-scan.patch",
+    "subject": "pylint: scan trailing-comma context by index",
+    "mechanism": "Replace islice/reversed slice construction with forward and backward list indices over the same token sequence.",
+    "necessary": "the decision depends only on token order around the comma; indexed scans visit the same tokens with the same stopping conditions without discarded prefix/slice objects.",
+    "measured": "S025\u2019s +2.8429% confirmed composite includes this L2 family but does not isolate it. The equivalence witness covered 249 files and 30,446 comma tokens with zero differences.",
+    "assumptions": "tokens remains the same list for the call; token type/start fields are side-effect-free.",
+    "evidence": [
+      "/opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/TA/S025/M001/experiments-B02/INTEGRATION-LEDGER.md"
+    ],
+    "files": [
+      "pylint/pylint/checkers/refactoring/refactoring_checker.py"
+    ],
+    "added": 24,
+    "removed": 19
+  },
+  {
+    "number": 55,
+    "patch": "0055-pylint-memoize-string-annotation-names.patch",
+    "subject": "pylint: memoize names parsed from string annotations",
+    "mechanism": "Cache only ordered name strings from a string annotation, stamped by transform registry identity, registration generation and relevant bucket identity/version/provenance.",
+    "necessary": "a cached parse is reusable only while the callbacks which could transform its nodes are the exact built-in callbacks in the same registry state; every ambiguity reparses.",
+    "measured": "S025\u2019s +2.8429% at 42/42 includes L3 but is not isolated. Witnesses observed one parse for ordinary reuse and reparsing on unrelated registration, bucket replacement and plain-list/plugin callback shapes.",
+    "assumptions": "values are strings, never shared nodes; memo resets per checker run, and unreadable or non-built-in transform provenance declines.",
+    "evidence": [
+      "/opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/TA/S025/M001/experiments-B02/INTEGRATION-LEDGER.md"
+    ],
+    "files": [
+      "astroid/astroid/transforms.py",
+      "pylint/pylint/checkers/variables.py"
+    ],
+    "added": 156,
+    "removed": 9
+  },
+  {
+    "number": 56,
+    "patch": "0056-pylint-pace-young-generation-collection.patch",
+    "subject": "pylint: pace young-generation collection for one-shot commands",
+    "mechanism": "Temporarily raise the CPython 3.14 young-generation threshold to 50x the measured default around public run_pylint, restore it in finally, and decline when another Python thread is already live or the caller chose a different threshold.",
+    "necessary": "the judged one-shot workload retains nearly all graph objects to exit and performed hundreds of young collections with no full-heap pass; exact default/version/single-thread preconditions are required before changing process-global pacing.",
+    "measured": "On the pre-exit S024 tree, same-tree toggles saved 5.308% startup, 6.580% jinja2 and 9.074% web. The final S025 50x selection beat 25x/75x/100x duplicate-null arms in two rounds, but those alternatives had mixed phase signs. This is lint-time, not teardown.",
+    "assumptions": "CPython 3.14 exact measured default only; restores caller state on every exit. Threads created after preflight and low-level _thread users remain the documented boundary.",
+    "evidence": [
+      "/opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/T2/S024/M002/candidate-team/LEDGER.md",
+      "/opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/T2/S024/M003/candidate-team/LEDGER.md",
+      "/opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/TA/S025/M001/candidate-review-B15/experiments/COLLECTOR-THREADING-LEDGER.md"
+    ],
+    "files": [
+      "pylint/pylint/__init__.py"
+    ],
+    "added": 197,
+    "removed": 1
+  },
+  {
+    "number": 57,
+    "patch": "0057-pylint-fast-exit-owned-module-command.patch",
+    "subject": "pylint: skip interpreter finalization for an owned module command",
+    "mechanism": "For the real python -m pylint namespace only, capture SystemExit and use a guarded atexit os._exit after reporters and later callbacks have run; decline for pre-existing atexit owners, live threads and runpy/embedder namespaces.",
+    "necessary": "after the last report of a process-owned command, interpreter finalization only frees the Astroid graph before the OS reclaims it; every known external observer must be absent or already run.",
+    "measured": "Same-byte S025 E0/E1 subtraction was 10.354/10.323 s over seven phases. Whole command was about 23.6 s versus stock 44.4 s (46.9% saved); with this hook toggled off the same bytes were about 33.9 s (about 23.6% saved). Entry point: python -m pylint only.",
+    "assumptions": "public run_pylint and the installed console script remain unarmed in BASE; third-party finalizer-only cleanup is residual. Reporter files are closed by the preceding patch.",
+    "evidence": [
+      "/opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/T2/S024/M003/candidate-team/LEDGER.md",
+      "/opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/TA/S025/M001/candidate-review-B04/LIFECYCLE-FINAL-LEDGER.md"
+    ],
+    "files": [
+      "pylint/pylint/__main__.py"
+    ],
+    "added": 162,
+    "removed": 1
+  },
+  {
+    "number": 58,
+    "patch": "0058-pylint-harden-process-tuning-controls.patch",
+    "subject": "pylint: harden process tuning behind explicit ownership switches",
+    "mechanism": "Add environment and command-line opt-outs for collector pacing and fast exit; factor fast exit into a guarded process-boundary object; expose a private, installed-RECORD-verified console target while leaving public run_pylint and Run(exit=False) unarmed.",
+    "necessary": "collector pacing is eligible only on the measured CPython 3.14/default-threshold/single-thread shape, and fast exit is eligible only when the caller demonstrably owns the launched module or installed console process and no earlier callback or live non-daemon thread can observe finalization.",
+    "measured": "Final six paired seven-phase rounds against exact S025 bytes read -0.0361% (2/6) whole-command with defaults, inside a -0.0379% (3/6) identical-tree control; with the hook disabled on the same bytes the result was -0.0516% (2/6). With both switches disabled the hardened tree read +0.0752% (3/6). The hardened-tree hook share was 33.1730% (6/6). Entry point: python -m pylint.",
+    "assumptions": "the console route additionally requires the companion packaging metadata change; ambiguous RECORD/provenance, coverage/runpy/embedder shapes, pre-existing callbacks, live threads, unsupported interpreters, changed GC thresholds, invalid/explicit opt-outs, and output ownership all take the ordinary finalizing path.",
+    "evidence": [
+      "/opt/zkgolf/corpus/Leagues/scouts/RELEASE-2/integration-hardening/patch.diff",
+      "/opt/zkgolf/corpus/Leagues/scouts/RELEASE-2/integration-hardening/witness-results.json",
+      "/opt/zkgolf/corpus/Leagues/scouts/RELEASE-2/integration-hardening/console-witness-results.json",
+      "/opt/zkgolf/corpus/Leagues/scouts/RELEASE-2/integration-hardening/parity-results.json",
+      "/opt/zkgolf/corpus/Leagues/scouts/RELEASE-2/integration-hardening/timing-results.json",
+      "/opt/zkgolf/corpus/Leagues/scouts/RELEASE-2/integration-hardening/REPORT.md"
+    ],
+    "files": [
+      "pylint/pylint/__init__.py",
+      "pylint/pylint/__main__.py",
+      "pylint/pylint/_console.py",
+      "pylint/pylint/_fast_exit.py",
+      "pylint/pylint/lint/base_options.py",
+      "pylint/pylint/lint/run.py"
+    ],
+    "added": 404,
+    "removed": 158
+  }
+]

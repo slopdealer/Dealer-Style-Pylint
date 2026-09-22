@@ -1,0 +1,55 @@
+Subject: [PATCH 08/58] pylint: seek a reachable local assignment before descending the scope
+
+Mechanism: Use exact AssignName namespace entries as positive witnesses, validating
+every parent edge; retain the full descent and import fallback otherwise.
+
+Necessary condition: a witnessed AssignName reachable through the queried scope is an
+assignment the descent would find. Namespace absence cannot prove a negative.
+
+Measured effect: S021 composite versus S020: +0.7977%, 42/42 wins, RSS saved
+1.3109%; +11.4575% versus stock. No isolated confirmation for this hunk.
+Census: 14,366 exact admissions from 15,134 calls (phase split unavailable).
+
+Assumptions and limits: ordinary Astroid namespace invariants and side-effect-free child
+relations. Module-prefix spoofing, custom siblings and traversal side effects
+remain documented limitations; the prefix check is not an exact-type proof.
+
+Contract: this patch claims only the necessary condition and assumptions
+above. Its measured effect is not additive unless the cited evidence says so.
+
+Evidence: /opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/knowledge/S021.md
+
+---
+diff -ruN --strip-trailing-cr a/pylint/pylint/checkers/variables.py b/pylint/pylint/checkers/variables.py
+--- a/pylint/pylint/checkers/variables.py
++++ b/pylint/pylint/checkers/variables.py
+@@ -313,6 +313,29 @@
+ def _assigned_locally(name_node: nodes.Name) -> bool:
+     """Checks if name_node has corresponding assign statement in same scope."""
+     name_node_scope = name_node.scope()
++    for stmt in name_node_scope.locals.get(name_node.name, ()):
++        if type(stmt) is not nodes.AssignName:
++            continue
++        child = stmt
++        parent = stmt.parent
++        while parent is not None:
++            try:
++                # Only built-in Astroid node classes can use their declared
++                # fields as the authoritative child relation.  Extensions
++                # may subclass NodeNG while exposing a different public
++                # get_children() view.
++                if parent.__class__.__module__.startswith("astroid.nodes."):
++                    parent.child_sequence(child)
++                elif not any(
++                    child is candidate for candidate in parent.get_children()
++                ):
++                    break
++            except (astroid.exceptions.AstroidError, TypeError):
++                break
++            if parent is name_node_scope:
++                return True
++            child = parent
++            parent = parent.parent
+     assign_stmts = name_node_scope.nodes_of_class(nodes.AssignName)
+     return any(a.name == name_node.name for a in assign_stmts) or _find_frame_imports(
+         name_node.name, name_node_scope

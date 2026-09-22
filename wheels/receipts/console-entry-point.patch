@@ -1,0 +1,13 @@
+diff --git a/pyproject.toml b/pyproject.toml
+index 14fbd35..ddd0795 100644
+--- a/pyproject.toml
++++ b/pyproject.toml
+@@ -65,7 +65,7 @@ urls."Docs: User Guide" = "https://pylint.readthedocs.io/en/latest/"
+ urls."Source Code" = "https://github.com/pylint-dev/pylint"
+ urls."What's New" = "https://pylint.readthedocs.io/en/latest/whatsnew/4/"
+ urls.homepage = "https://github.com/pylint-dev/pylint"
+-scripts.pylint = "pylint:run_pylint"
++scripts.pylint = "pylint._console:_run_pylint_console"
+ scripts.pylint-config = "pylint:_run_pylint_config"
+ scripts.pyreverse = "pylint:run_pyreverse"
+ scripts.symilar = "pylint:run_symilar"

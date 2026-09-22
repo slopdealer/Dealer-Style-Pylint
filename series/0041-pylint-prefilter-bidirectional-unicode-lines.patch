@@ -1,0 +1,195 @@
+Subject: [PATCH 41/58] pylint: prefilter lines before bidirectional Unicode searches
+
+Mechanism: Build a per-codec plan with a necessary byte prefilter and encoded bidi markers, so ordinary lines skip ten Python containment scans.
+
+Necessary condition: if an encoded dangerous marker is present, its selected byte must also be present; a failed byte test can reject only impossible lines.
+
+Measured effect: S023 measured +0.4–0.8% of web in situ, with 33 differential lines and zero mismatches. This is component evidence, not the +2.6590% S023 composite.
+
+Assumptions and limits: BIDI_UNICODE must not mutate during one file scan; unsupported codecs decline to the original encoded-marker loop.
+
+Contract: this patch claims only the necessary condition and assumptions
+above. Its measured effect is not additive unless the cited evidence says so.
+
+Evidence: /opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/T4/S023/M004/candidate-team/LEDGER.md
+
+---
+diff -ruN --strip-trailing-cr a/pylint/pylint/checkers/unicode.py b/pylint/pylint/checkers/unicode.py
+--- a/pylint/pylint/checkers/unicode.py
++++ b/pylint/pylint/checkers/unicode.py
+@@ -35,21 +35,21 @@
+ # https://golangexample.com/go-linter-which-checks-for-dangerous-unicode-character-sequences/
+ # We use '\u' because it doesn't require a map lookup and is therefore faster
+ BIDI_UNICODE = [
+-    "\u202a",  # \N{LEFT-TO-RIGHT EMBEDDING}
+-    "\u202b",  # \N{RIGHT-TO-LEFT EMBEDDING}
+-    "\u202c",  # \N{POP DIRECTIONAL FORMATTING}
+-    "\u202d",  # \N{LEFT-TO-RIGHT OVERRIDE}
+-    "\u202e",  # \N{RIGHT-TO-LEFT OVERRIDE}
+-    "\u2066",  # \N{LEFT-TO-RIGHT ISOLATE}
+-    "\u2067",  # \N{RIGHT-TO-LEFT ISOLATE}
+-    "\u2068",  # \N{FIRST STRONG ISOLATE}
+-    "\u2069",  # \N{POP DIRECTIONAL ISOLATE}
++    "‪",  # \N{LEFT-TO-RIGHT EMBEDDING}
++    "‫",  # \N{RIGHT-TO-LEFT EMBEDDING}
++    "‬",  # \N{POP DIRECTIONAL FORMATTING}
++    "‭",  # \N{LEFT-TO-RIGHT OVERRIDE}
++    "‮",  # \N{RIGHT-TO-LEFT OVERRIDE}
++    "⁦",  # \N{LEFT-TO-RIGHT ISOLATE}
++    "⁧",  # \N{RIGHT-TO-LEFT ISOLATE}
++    "⁨",  # \N{FIRST STRONG ISOLATE}
++    "⁩",  # \N{POP DIRECTIONAL ISOLATE}
+     # The following was part of PEP 672:
+     # https://www.python.org/dev/peps/pep-0672/
+     # so the list above might not be complete
+-    "\u200f",  # \n{RIGHT-TO-LEFT MARK}
++    "‏",  # \n{RIGHT-TO-LEFT MARK}
+     # We don't use
+-    #   "\u200E" # \n{LEFT-TO-RIGHT MARK}
++    #   "‎" # \n{LEFT-TO-RIGHT MARK}
+     # as this is the default for latin files and can't be used
+     # to hide code
+ ]
+@@ -129,7 +129,7 @@
+         # Zero Width with Space. At the time of writing not accepted by Python.
+         # But used in Trojan Source Examples, so still included and tested for.
+         "zero-width-space",
+-        "\u200b",  # \n{ZERO WIDTH SPACE}
++        "​",  # \n{ZERO WIDTH SPACE}
+         "\\u200B",
+         "E2515",
+         "Invisible space character could hide real code execution.",
+@@ -246,6 +246,69 @@
+     return _encode_without_bom(string, encoding)
+ 
+ 
++# Only a byte that cannot be part of an ordinary line is worth testing for: the
++# prefilter below is a *necessary* condition whatever byte it picks, but a byte
++# that occurs on nearly every line makes it a pure cost.  Under utf-16 the ten
++# encoded patterns share only 0x20 (the low byte of a space) and under utf-32
++# also 0x00, so an unrestricted intersection would install a guard that passes
++# always and buys nothing.  Requiring a non-ASCII byte makes the mechanism
++# self-disabling on exactly those codecs, where the loop below is the stock one.
++#
++# Why the utf-8 byte is stable rather than lucky: every entry of BIDI_UNICODE is
++# U+200F, U+202A..U+202E or U+2066..U+2069, all inside U+2000..U+2FFF, and utf-8
++# encodes that whole block as E2 8x/9x/Ax/Bx xx.  So 0xE2 is the intersection by
++# construction, not a property of any particular file.  The list above says in
++# its own comment that it "might not be complete": if upstream adds a code point
++# outside that block the byte simply changes or the intersection empties, since
++# it is derived from the actual encodings at run time and never hardcoded.  That
++# is the reason to derive rather than to assert -- a future edit to the constant
++# cannot make this guard wrong, only make it decline.
++_BIDI_PREFILTER_MIN_BYTE = 0x80
++
++
++def _bidi_search_plan(codec: str) -> tuple[bytes, tuple[bytes, ...]] | None:
++    """Encoded bidi patterns for one codec, with a prefilter byte.
++
++    The ten patterns are module constants, so they can be encoded once per codec
++    instead of once per source line.  The prefilter is a single byte present in
++    *every* encoded pattern, derived from the encodings themselves rather than
++    assumed from the codec name: ``prefilter not in line`` then proves that no
++    pattern occurs in that line, because a pattern occurring in the line would
++    put every one of its bytes in the line.  The argument is byte containment,
++    so it is alignment-independent and holds for shift codecs and BOMs alike --
++    both arms encode through the same ``_encode_without_bom``.
++
++    Note that the relation this has to preserve is a single boolean per line:
++    the caller breaks on the first match and the message it adds is the same
++    whichever pattern matched.  Only the disjunction has to be preserved, not
++    which pattern satisfies it.
++
++    Returns ``None`` when no prefilter is available, in which case the caller
++    runs the unmodified stock loop.  Building the plan encodes all ten patterns
++    eagerly, where stock encodes lazily and breaks; a codec for which some
++    pattern cannot be encoded would therefore raise here and not there.  The
++    suppression below makes that impossible to observe: any failure yields
++    ``None``, the stock loop runs, and it raises the same error at the same
++    pattern.  ``lru_cache`` does not memoise exceptions, so nothing is left
++    behind by a failed encode.
++    """
++    searches: list[bytes] = []
++    with contextlib.suppress(UnicodeError, LookupError, ValueError):
++        for dangerous in BIDI_UNICODE:
++            searches.append(_cached_encode_search(dangerous, codec))
++    if len(searches) != len(BIDI_UNICODE):
++        return None
++
++    common = set(searches[0])
++    for search in searches[1:]:
++        common &= set(search)
++    common = {byte for byte in common if byte >= _BIDI_PREFILTER_MIN_BYTE}
++    if not common:
++        return None
++
++    return bytes([min(common)]), tuple(searches)
++
++
+ def _fix_utf16_32_line_stream(steam: Iterable[bytes], codec: str) -> Iterable[bytes]:
+     r"""Handle line ending for UTF16 and UTF32 correctly.
+ 
+@@ -319,6 +382,17 @@
+ 
+     name = "unicode_checker"
+ 
++    # Per-codec bidi search plans for the module currently being scanned; see
++    # ``_bidi_search_plan``.  Class attribute so an instance that never reaches
++    # ``process_module`` still reads it, and rebound to a fresh dict for each
++    # module scan so the only thing the plan assumes is that ``BIDI_UNICODE``
++    # -- a module-level mutable list, and therefore public -- is not mutated
++    # during one file's scan.  Upstream already relies on something stronger in
++    # this same file: ``msgs`` derives entries from ``BAD_CHARS`` in the class
++    # body, snapshotting a derived function of a module constant for the whole
++    # process.
++    _bidi_search_plans: dict[str, tuple[bytes, tuple[bytes, ...]] | None] | None = None
++
+     msgs = {
+         "E2501": (
+             # This error will be only displayed to users once Python Supports
+@@ -493,8 +567,34 @@
+         """Look for Bidirectional Unicode, if we use unicode."""
+         if not self._is_unicode(codec):
+             return
+-        for dangerous in BIDI_UNICODE:
+-            if _cached_encode_search(dangerous, codec) in line:
++        # One plan per codec per module scan; the patterns are module constants,
++        # so this replaces ten encodes per source line with ten per codec, and
++        # the prefilter byte then answers the whole loop for a line that cannot
++        # contain any pattern.  No signature change, so a subclass overriding or
++        # calling this method is unaffected.
++        plans = self._bidi_search_plans
++        if plans is None:
++            plans = self._bidi_search_plans = {}
++        try:
++            plan = plans[codec]
++        except KeyError:
++            plan = plans[codec] = _bidi_search_plan(codec)
++        if plan is None:
++            # No usable prefilter: the stock loop, lazily encoding one pattern
++            # at a time and stopping at the first match, so this path is
++            # behaviourally the unmodified upstream one including where an
++            # encode would raise.
++            searches: Iterable[bytes] = (
++                _cached_encode_search(dangerous, codec) for dangerous in BIDI_UNICODE
++            )
++        else:
++            prefilter, searches = plan
++            if prefilter not in line:
++                # Every byte of a pattern occurring in the line would be in the
++                # line, and this byte is in every pattern: no pattern occurs.
++                return
++        for search in searches:
++            if search in line:
+                 # Note that we don't add a col_offset on purpose:
+                 #   Using these unicode characters it depends on the editor
+                 #   how it displays the location of characters in the line.
+@@ -517,6 +617,8 @@
+ 
+     def process_module(self, node: nodes.Module) -> None:
+         """Perform the actual check by checking module stream."""
++        # Fresh search plans for this module; see ``_bidi_search_plans``.
++        self._bidi_search_plans = {}
+         with node.stream() as stream:
+             codec, codec_line = self._determine_codec(stream)
+             self._check_codec(codec, codec_line)

@@ -1,0 +1,61 @@
+===== mro_mutation
+   stock rc=0 ok=True {"after_default": ["B", "C", "object"], "after_fresh_context": ["B", "C", "object"], "before": ["B", "A", "object"], "cache_present": false, "stale_after_public_node_write": false} 
+   rc2 rc=0 ok=True {"after_default": ["B", "C", "object"], "after_fresh_context": ["B", "C", "object"], "before": ["B", "A", "object"], "cache_present": true, "stale_after_public_node_write": false} 
+===== exception_instance_memo
+   stock rc=0 ok=True {"after_public_bases_write": "ExceptionInstance", "before": "Instance", "exception_memo_present": false, "fresh_mro": ["B", "Trouble", "Exception", "BaseException", "object"], "stale_after_public_node_write": false} 
+   rc2 rc=0 ok=True {"after_public_bases_write": "ExceptionInstance", "before": "Instance", "exception_memo_present": false, "fresh_mro": ["B", "Trouble", "Exception", "BaseException", "object"], "stale_after_public_node_write": false} 
+===== mro_chain
+   stock rc=0 ok=True {"chain_cut_counter_after": null, "chain_cut_counter_before": null, "chain_guard_exercised": null, "rows": {"A": {"kind": "return", "mro": ["B", "A"]}, "B": {"kind": "return", "mro": ["A", "B"]}}} 
+   rc2 rc=0 ok=True {"chain_cut_counter_after": 4, "chain_cut_counter_before": 0, "chain_guard_exercised": true, "rows": {"A": {"kind": "return", "mro": ["B", "A"]}, "B": {"kind": "return", "mro": ["A", "B"]}}} 
+===== assignattr_order
+   stock rc=0 ok=True {"columns": [2, 21], "values": [2, 1]} 
+   rc2 rc=0 ok=True {"columns": [2, 21], "values": [2, 1]} 
+===== pathrestore_headroom
+   stock rc=0 ok=True {"100": {"exact": 90, "subclass": 90}, "60": {"exact": 50, "subclass": 50}, "80": {"exact": 70, "subclass": 70}} 
+   rc2 rc=0 ok=True {"100": {"exact": 91, "subclass": 90}, "60": {"exact": 51, "subclass": 50}, "80": {"exact": 71, "subclass": 70}} 
+===== compare_explicit_tip
+   stock rc=0 ok=True {"messages": ["using-constant-test"], "tip_installed": true} 
+   rc2 rc=0 ok=True {"messages": ["using-constant-test"], "tip_installed": true} 
+===== rare_inplace
+   stock rc=0 ok=True {"msg_status": 2, "symbols": ["used-prior-global-declaration"]} 
+   rc2 rc=0 ok=True {"msg_status": 2, "symbols": ["used-prior-global-declaration"]} 
+===== rare_subclass_replacement
+   stock rc=0 ok=True {"msg_status": 2, "symbols": ["used-prior-global-declaration"]} 
+   rc2 rc=0 ok=True {"msg_status": 2, "symbols": ["used-prior-global-declaration"]} 
+===== bidi_mutation
+   stock rc=0 ok=True {"empty_list_error": null, "messages_after_midscan_append": ["bidirectional-unicode"]} 
+   rc2 rc=0 ok=True {"empty_list_error": null, "messages_after_midscan_append": ["bidirectional-unicode"]} 
+===== unicode_buffer_scan
+   stock rc=0 ok=True {"mismatches": [], "rows": [{"bytes": 6, "optimized": false, "reference": false}, {"bytes": 7, "optimized": false, "reference": false}, {"bytes": 10, "optimized": true, "reference": true}, {"bytes": 6, "optimized": true, "reference": true}, {"bytes": 65539, "optimized": true, "reference": true}, {"bytes": 6, "optimized": true, "reference": true}]} 
+   rc2 rc=0 ok=True {"mismatches": [], "rows": [{"bytes": 6, "optimized": false, "reference": false}, {"bytes": 7, "optimized": false, "reference": false}, {"bytes": 10, "optimized": true, "reference": true}, {"bytes": 6, "optimized": true, "reference": true}, {"bytes": 65539, "optimized": true, "reference": true}, {"bytes": 6, "optimized": true, "reference": true}]} 
+===== modutils_listing
+   stock rc=0 ok=True {"absent_non_ascii": false, "after_create": true, "after_direct_cache_clear": true, "after_manager_clear": true, "case_variant_on_case_sensitive_fs": false, "initial_missing": false} 
+   rc2 rc=0 ok=True {"absent_non_ascii": false, "after_create": false, "after_direct_cache_clear": false, "after_manager_clear": true, "case_variant_on_case_sensitive_fs": false, "initial_missing": false} 
+===== sibling_init
+   stock rc=0 ok=True {"actual_after": true, "after_create": true, "before": false} 
+   rc2 rc=0 ok=True {"actual_after": true, "after_create": false, "before": false} 
+===== line_descriptors
+   stock rc=0 ok=True {"blockstart_tolineno": {"after_backing_mutation": 1, "assignment_override": 917, "cached_after_read": true, "delete_after_read": "succeeded", "first": 1}, "fromlineno": {"after_backing_mutation": 1, "assignment_override": 917, "cached_after_read": true, "delete_after_read": "succeeded", "first": 1}, "tolineno": {"after_backing_mutation": 2, "assignment_override": 917, "cached_after_read": true, "delete_after_read": "succeeded", "first": 2}} 
+   rc2 rc=0 ok=True {"blockstart_tolineno": {"after_backing_mutation": 1, "assignment_override": 917, "cached_after_read": true, "delete_after_read": "succeeded", "first": 1}, "fromlineno": {"after_backing_mutation": 1, "assignment_override": 917, "cached_after_read": true, "delete_after_read": "succeeded", "first": 1}, "tolineno": {"after_backing_mutation": 2, "assignment_override": 917, "cached_after_read": true, "delete_after_read": "succeeded", "first": 2}} 
+===== annotation_spoof
+   stock rc=0 ok=True {"first": ["First"], "memo_entries": 0, "second": ["Second"]} 
+   rc2 rc=0 ok=True {"first": ["First"], "memo_entries": 0, "second": ["Second"]} 
+===== trailing_comma
+   stock rc=0 ok=True {"mismatches": [], "tokens_checked": 109} 
+   rc2 rc=0 ok=True {"mismatches": [], "tokens_checked": 109} 
+===== collector_threads
+   stock rc=0 ok=True {"default": [2000, 10, 0], "raw_thread_after": [2000, 10, 0], "raw_thread_seen": [2000, 10, 0], "single_after": [2000, 10, 0], "single_seen": [2000, 10, 0]} 
+   rc2 rc=0 ok=True {"default": [2000, 10, 0], "raw_thread_after": [2000, 10, 0], "raw_thread_seen": [20000, 10, 0], "single_after": [2000, 10, 0], "single_seen": [20000, 10, 0]} 
+===== encoding_stream
+   stock rc=0 ok=True {"stream_open_calls": 1} 
+   rc2 rc=0 ok=True {"stream_open_calls": 1} 
+===== fixme_reentrant
+   stock rc=0 ok=True {"count": 2, "messages": ["fixme", "fixme"]} 
+   rc2 rc=0 ok=True {"count": 2, "messages": ["fixme", "fixme"]} 
+===== format_wrapper_escape
+   stock rc=0 ok=True {"distinct_wrapper_objects": 3, "new_line_calls": 3} 
+   rc2 rc=0 ok=True {"distinct_wrapper_objects": 3, "new_line_calls": 3} 
+===== lifecycle
+   stock rc=0 ok=True {"outputs": {"console_function_output": {"file_bytes": 967, "file_matches_stdout": true, "rc": 16}, "module_output": {"file_bytes": 967, "file_matches_stdout": true, "rc": 16}}, "python_m_pylint": {"finalizer_events": ["finalized"], "rc": 0, "stderr_tail": []}, "raw_exec_owner": {"finalizer_events": [], "rc": 7, "stderr_tail": []}, "run_pylint_console_function": {"finalizer_events": ["finalized"], "rc": 0, "stderr_tail": []}} 
+   rc2 rc=0 ok=True {"outputs": {"console_function_output": {"file_bytes": 963, "file_matches_stdout": true, "rc": 16}, "module_output": {"file_bytes": 963, "file_matches_stdout": true, "rc": 16}}, "python_m_pylint": {"finalizer_events": [], "rc": 0, "stderr_tail": []}, "raw_exec_owner": {"finalizer_events": [], "rc": 32, "stderr_tail": []}, "run_pylint_console_function": {"finalizer_events": ["finalized"], "rc": 0, "stderr_tail": []}} 
+done

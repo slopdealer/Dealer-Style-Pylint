@@ -1,0 +1,40 @@
+Subject: [PATCH 25/58] pylint: reject impossible list literal spellings before rendering
+
+Mechanism: Avoid rendering calls whose exact callee shape or nonempty arguments
+cannot produce list().
+
+Necessary condition: the native renderer of a non-list Name or any Attribute cannot equal
+list(); positional or keyword arguments necessarily contribute rendered text.
+
+Measured effect: Inherited BASE hunk. S019 had 51/51 and 15/15 matching ordinary cases;
+S020 records successful integration. No isolated timing is established.
+
+Assumptions and limits: native renderer behavior; customized as_string implementations are
+not proved equivalent by exact callee-type tests. No inference result is cached.
+
+Contract: this patch claims only the necessary condition and assumptions
+above. Its measured effect is not additive unless the cited evidence says so.
+
+Evidence: /opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/knowledge/S019.md
+Evidence: /opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/knowledge/S020.md
+
+---
+diff -ruN --strip-trailing-cr a/pylint/pylint/checkers/refactoring/refactoring_checker.py b/pylint/pylint/checkers/refactoring/refactoring_checker.py
+--- a/pylint/pylint/checkers/refactoring/refactoring_checker.py
++++ b/pylint/pylint/checkers/refactoring/refactoring_checker.py
+@@ -2203,6 +2203,15 @@
+ 
+     def _check_use_list_literal(self, node: nodes.Call) -> None:
+         """Check if empty list is created by using the literal []."""
++        if type(node.func) is nodes.Name:
++            if node.func.name != "list":
++                return
++        elif type(node.func) is nodes.Attribute:
++            return
++        # ``as_string`` of a call with any argument or keyword renders it, so it
++        # can never equal ``"list()"``; skip the render for those calls.
++        if node.args or node.keywords:
++            return
+         if node.as_string() == "list()":
+             inferred = utils.safe_infer(node.func)
+             if isinstance(inferred, nodes.ClassDef) and not node.args:

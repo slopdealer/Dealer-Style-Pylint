@@ -1,0 +1,94 @@
+Subject: [PATCH 40/58] astroid: refuse chain-dependent MRO memo stores
+
+Mechanism: Record whether an inner MRO computation started chainless or cut against its incoming chain, and store only results that are valid as the class-owned answer.
+
+Necessary condition: a computation from a non-empty caller chain that cuts a cycle may produce that caller’s abbreviated answer; only an empty incoming chain or a cut-free computation can be stored.
+
+Measured effect: The guard costs one comparison per store and refused zero corpus stores. A later S023 M004 synthetic cross-module rebinding witness exercised the refusing branch and preserved the fresh chainless answer.
+
+Assumptions and limits: the cut counter covers the two explicit base-chain cut sites in _inferred_bases and _compute_mro; other mutation residuals remain generation-bound.
+
+Contract: this patch claims only the necessary condition and assumptions
+above. Its measured effect is not additive unless the cited evidence says so.
+
+Evidence: /opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/T4/S023/M003/candidate-team/FACTORING-TABLE.md
+Evidence: /opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/T4/S023/M004/candidate-team/LEDGER.md
+
+---
+diff -ruN --strip-trailing-cr a/astroid/astroid/nodes/scoped_nodes/scoped_nodes.py b/astroid/astroid/nodes/scoped_nodes/scoped_nodes.py
+--- a/astroid/astroid/nodes/scoped_nodes/scoped_nodes.py
++++ b/astroid/astroid/nodes/scoped_nodes/scoped_nodes.py
+@@ -3054,6 +3054,10 @@
+                     # below does ``del seq[0]`` on the very lists it is handed.
+                     return cached_mro.copy()
+             cuts_before = _MRO_CHAIN_CUTS
++            # Captured before ``base_chain`` is rebound below: an entry is this
++            # class's own linearisation only if the computation that produced it
++            # either started from nothing, or consulted nobody's chain.
++            entry_chain_empty = not base_chain
+ 
+         inferred_bases = list(
+             self._inferred_bases(context=context, base_classes=base_chain)
+@@ -3079,12 +3083,23 @@
+         # exception would change its identity and its traceback.
+         result = _c3_merge(unmerged_mro, self, context)
+         if memoisable:
+-            self._mro_context_free = (
+-                generation,
+-                result,
+-                _MRO_CHAIN_CUTS == cuts_before,
+-            )
+-            return result.copy()
++            chain_free = _MRO_CHAIN_CUTS == cuts_before
++            # The serve above hands an entry to a chainless caller without
++            # consulting ``chain_free``, so the claim that an entry is this
++            # class's own linearisation has to be made true at the store. A
++            # computation that both ran from a non-empty incoming chain and cut
++            # a cycle may have cut against a class that arrived in that chain:
++            # its result belongs to that caller, not to this class, and is not
++            # written. Where nothing is written nobody else holds ``result``,
++            # so it is returned uncopied, as the non-memoisable path already
++            # does. Measured on this corpus the branch never fires -- 0 chain
++            # cuts in every phase traced, against 2,779 of 4,168 web stores
++            # made from inner recursion (job 5dcc4813f2364477a42cbd18d3a5b371)
++            # -- so it costs one comparison per store and buys the invariant
++            # the ``not base_chain`` short-circuit already assumes.
++            if entry_chain_empty or chain_free:
++                self._mro_context_free = (generation, result, chain_free)
++                return result.copy()
+         return result
+ 
+     _mro_context_free: tuple[int, list[ClassDef], bool] | None = None
+@@ -3108,7 +3123,31 @@
+     ``chain_free`` is the third element and the only new premise carrier. It
+     records that the stored computation never cut a cycle against the chain it
+     ran on, so the stored list is also the set of classes that computation
+-    reached. Entries are read by the recursion itself, not only by ``mro()``;
++    reached. It is a *store* condition as well as a serve condition: a
++    computation that ran from a non-empty incoming chain and cut a cycle writes
++    no entry at all, because the chainless serve path deliberately does not
++    consult ``chain_free`` and would otherwise hand out another caller's
++    abbreviated answer. On this corpus that branch is dormant -- 0 chain cuts
++    on the six phases traced through this code (job
++    5dcc4813f2364477a42cbd18d3a5b371) and 0 on all seven through an equivalent
++    body (jobs 6cd26e4cb5794b06a2dae737bab388b1 and siblings), although 67% of
++    web's entries are written from inner recursion -- so the guard is an
++    enforced invariant rather than the repair of an observed divergence on this
++    corpus. It is no longer untested in its refusing direction. S023 M004 built
++    the witness the corpus does not contain: a cross-module rebinding of the
++    kind ``Module.getattr`` returns unfiltered (the ``pdb.Pdb = CustomPdb``
++    case handled at ``_inferred_bases``), which produces 1-2 chain cuts and
++    drives ``B`` into the refusing branch (job
++    444f77bc026c47feba969327d8565ed4). With the store made unconditional --
++    emulated in that job, not in this tree -- ``B.mro()`` then serves
++    ``['B', 'A', 'object']`` to a caller owed ``['C', 'B']``. So the guard is
++    reachable and load-bearing, and removing it diverges. An earlier witness
++    using a module-level ``A = C`` after ``class B(A)`` is kept as a failed
++    variant: statement filtering removes the rebinding before ``_infer_last``
++    sees it, so it produced 0 chain cuts and exercised nothing (job
++    349f856de88b4550aa6cd5e725572dca).
++
++    Entries are read by the recursion itself, not only by ``mro()``;
+     ``_compute_mro`` explains the admission test. S023 M003 measured 9,543
+     entries into ``_compute_mro`` on web, all context-free, of which 7,287 were
+     inner recursion invisible to a memo sited on ``mro()``; a class-keyed inner

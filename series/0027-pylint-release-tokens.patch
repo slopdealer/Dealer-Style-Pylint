@@ -1,0 +1,35 @@
+Subject: [PATCH 27/58] pylint: release the local token sequence before the AST walk
+
+Mechanism: Delete the linter frame's token binding once raw/token checkers finish.
+
+Necessary condition: no subsequent statement in the frame reads tokens; other holders
+retain their own references, so this releases only the exhausted local owner.
+
+Measured effect: S001 three-round diagnostic RSS saved 4.679% (web 262.9 vs 275.8 MB);
+M003 composite screen +0.7128% (2/2). These historical values do not establish
+a fresh marginal effect on M006.
+
+Assumptions and limits: normal checker ownership and no dependence on an exhausted private
+frame local remaining alive during the AST walk.
+
+Contract: this patch claims only the necessary condition and assumptions
+above. Its measured effect is not additive unless the cited evidence says so.
+
+Evidence: /opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/knowledge/S001.md
+
+---
+diff -ruN --strip-trailing-cr a/pylint/pylint/lint/pylinter.py b/pylint/pylint/lint/pylinter.py
+--- a/pylint/pylint/lint/pylinter.py
++++ b/pylint/pylint/lint/pylinter.py
+@@ -1128,6 +1128,11 @@
+                 raw_checker.process_module(node)
+             for token_checker in tokencheckers:
+                 token_checker.process_tokens(tokens)
++        # The token sequence has been fully consumed by process_tokens() and by the
++        # raw/token checkers above; no later statement in this frame reads it. Drop
++        # this frame's binding so the per-module token list does not stay reachable
++        # (and therefore alive) for the whole AST walk that follows.
++        del tokens
+         # generate events to astroid checkers
+         walker.walk(node)
+         return True

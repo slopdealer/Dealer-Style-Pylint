@@ -1,0 +1,37 @@
+Subject: [PATCH 26/58] pylint: require a direct container receiver before slice inference
+
+Mechanism: Hoist the original potential-index-error receiver test ahead of slice
+inference, leaving admitted List/Tuple checking unchanged.
+
+Necessary condition: the downstream checker only reports direct List/Tuple receivers, so
+other receiver classes cannot consume the inferred slice.
+
+Measured effect: Carried in BASE and the S018 composite (+0.5565%, 40/42), without
+positive isolated attribution. An isolated web role experiment was -2.5986%
+(0/2); composite timing must not relabel that negative as a component gain.
+
+Assumptions and limits: pure skipped slice inference; BASE retains isinstance and has no
+additional explicit-tip guard. Custom hook exception behavior is a known limit.
+
+Contract: this patch claims only the necessary condition and assumptions
+above. Its measured effect is not additive unless the cited evidence says so.
+
+Evidence: /opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/knowledge/S018.md
+
+---
+diff -ruN --strip-trailing-cr a/pylint/pylint/checkers/variables.py b/pylint/pylint/checkers/variables.py
+--- a/pylint/pylint/checkers/variables.py
++++ b/pylint/pylint/checkers/variables.py
+@@ -3505,6 +3505,12 @@
+         return consumed
+ 
+     def visit_subscript(self, node: nodes.Subscript) -> None:
++        # _check_potential_index_error only reports for direct list/tuple
++        # receivers. Keep the receiver test before slice inference so names,
++        # attributes, calls, and other inferred objects do not pay for work
++        # that this checker cannot consume.
++        if not isinstance(node.value, (nodes.List, nodes.Tuple)):
++            return
+         inferred_slice = utils.safe_infer(node.slice)
+ 
+         self._check_potential_index_error(node, inferred_slice)

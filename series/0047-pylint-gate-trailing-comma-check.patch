@@ -1,0 +1,44 @@
+Subject: [PATCH 47/58] pylint: require a comma spelling before trailing-comma analysis
+
+Mechanism: Check the current token string before calling _is_trailing_comma for every token.
+
+Necessary condition: _is_trailing_comma can return true only when exact_type is COMMA, and comma is the only runtime exact-token spelling mapping to COMMA.
+
+Measured effect: The census retired 188,629 of 197,687 calls over 83 files. Later in-situ pricing assigned about 15.22 ms of a web token pass; the component remains below a confirmed whole-command effect.
+
+Assumptions and limits: runtime token.EXACT_TOKEN_TYPES keeps comma as the unique COMMA spelling; unusual f-string comma text is admitted and rejected by the original callee.
+
+Contract: this patch claims only the necessary condition and assumptions
+above. Its measured effect is not additive unless the cited evidence says so.
+
+Evidence: /opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/T2/S024/M002/candidate-team/LEDGER.md
+Evidence: /opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/T2/S024/M003/candidate-team/LEDGER.md
+
+---
+diff -ruN --strip-trailing-cr a/pylint/pylint/checkers/refactoring/refactoring_checker.py b/pylint/pylint/checkers/refactoring/refactoring_checker.py
+--- a/pylint/pylint/checkers/refactoring/refactoring_checker.py
++++ b/pylint/pylint/checkers/refactoring/refactoring_checker.py
+@@ -814,9 +814,20 @@
+                 # reported by IronPython.
+                 self._elifs.extend([token[2], tokens[index + 1][2]])
+             elif (
+-                trailing_comma_tuple_enabled_for_file
+-                or trailing_comma_tuple_enabled_once
+-            ) and _is_trailing_comma(tokens, index):
++                # '_is_trailing_comma' returns False unless the token's exact_type is
++                # tokenize.COMMA, and ',' is the only string mapping to COMMA in
++                # token.EXACT_TOKEN_TYPES, so a token whose string is not ',' can never
++                # produce a message here. Testing the string first is a necessary
++                # condition, not a heuristic, and it retires the call for every token in
++                # the file that is not a comma. An FSTRING_MIDDLE token whose string is
++                # ',' is admitted by this test and still rejected by the callee.
++                token_string == ","
++                and (
++                    trailing_comma_tuple_enabled_for_file
++                    or trailing_comma_tuple_enabled_once
++                )
++                and _is_trailing_comma(tokens, index)
++            ):
+                 # If "trailing-comma-tuple" is enabled globally we always check _is_trailing_comma
+                 # it might be for nothing if there's a local disable, or if the message control is
+                 # not enabling 'trailing-comma-tuple', but the alternative is having to check if

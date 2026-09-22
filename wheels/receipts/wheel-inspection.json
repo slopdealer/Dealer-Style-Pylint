@@ -1,0 +1,74 @@
+{
+  "checks": {
+    "expected_wheel_set": true,
+    "metadata_versions": true,
+    "pylint_entry_points": true,
+    "pylint_exact_astroid_dependency": true,
+    "pylint_package_data": true,
+    "python_source_identity": true,
+    "record_integrity": true,
+    "zip_integrity": true
+  },
+  "source_date_epoch": 1704067200,
+  "status": "pass",
+  "wheels": [
+    {
+      "entry_points": null,
+      "filename": "astroid-4.4.0.dev0+league.2-py3-none-any.whl",
+      "member_count": 103,
+      "name": "astroid",
+      "package_data": [],
+      "record_hashes_and_sizes": "ok",
+      "requires_dist": [
+        "typing-extensions>=4; python_version < \"3.11\""
+      ],
+      "requires_python": ">=3.10.0",
+      "sha256": "74500fd8a370a9efa330ad848a686c9bc728a12020a962239c29c309c3749e75",
+      "size_bytes": 318538,
+      "source_python_files": 97,
+      "source_python_identity": "exact",
+      "uncompressed_bytes": 1236220,
+      "upstream_extension_rst_in_wheel": [],
+      "version": "4.4.0.dev0+league.2",
+      "wheel_metadata": "Wheel-Version: 1.0\nGenerator: setuptools (84.0.0)\nRoot-Is-Purelib: true\nTag: py3-none-any\n\n",
+      "zip_integrity": "ok"
+    },
+    {
+      "entry_points": "[console_scripts]\npylint = pylint._console:_run_pylint_console\npylint-config = pylint:_run_pylint_config\npyreverse = pylint:run_pyreverse\nsymilar = pylint:run_symilar\n",
+      "filename": "pylint-4.1.0.dev0+league.2-py3-none-any.whl",
+      "member_count": 192,
+      "name": "pylint",
+      "package_data": [
+        "pylint/py.typed",
+        "pylint/testutils/testing_pylintrc"
+      ],
+      "record_hashes_and_sizes": "ok",
+      "requires_dist": [
+        "astroid==4.4.0.dev0+league.2",
+        "colorama>=0.4.5; sys_platform == \"win32\"",
+        "dill @ git+https://github.com/uqfoundation/dill@2308ffb0d0c605b9c050fa4c9fd5793d65c67022 ; python_version >= \"3.15\"",
+        "dill>=0.2; python_version < \"3.11\"",
+        "dill>=0.3.6; python_version >= \"3.11\"",
+        "dill>=0.3.7; python_version >= \"3.12\"",
+        "isort!=5.13,<10,>=5",
+        "mccabe<0.8,>=0.6",
+        "platformdirs>=2.2",
+        "tomli>=1.1; python_version < \"3.11\"",
+        "tomlkit>=0.10.1",
+        "typing-extensions>=3.10; python_version < \"3.10\"",
+        "pyenchant~=3.2; extra == \"spelling\"",
+        "gitpython>3; extra == \"testutils\""
+      ],
+      "requires_python": ">=3.10.0",
+      "sha256": "a06e3b5964d04c40a5ae2d6253fc50a037e71d2df1e7ee8d259a6cb5f09277d3",
+      "size_bytes": 602745,
+      "source_python_files": 183,
+      "source_python_identity": "exact",
+      "uncompressed_bytes": 2119226,
+      "upstream_extension_rst_in_wheel": [],
+      "version": "4.1.0.dev0+league.2",
+      "wheel_metadata": "Wheel-Version: 1.0\nGenerator: setuptools (84.0.0)\nRoot-Is-Purelib: true\nTag: py3-none-any\n\n",
+      "zip_integrity": "ok"
+    }
+  ]
+}

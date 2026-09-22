@@ -1,0 +1,9 @@
+startup    EQUAL  stock rc=16 n=42 2.9s | tree rc=16 n=42 1.5s 
+werkzeug   EQUAL  stock rc=30 n=825 7.8s | tree rc=30 n=825 4.7s 
+jinja2     EQUAL  stock rc=30 n=648 5.4s | tree rc=30 n=648 3.3s 
+click      EQUAL  stock rc=30 n=484 4.2s | tree rc=30 n=484 2.6s 
+web        EQUAL  stock rc=30 n=1076 10.0s | tree rc=30 n=1076 5.7s 
+rich       EQUAL  stock rc=30 n=1470 8.4s | tree rc=30 n=1470 5.3s 
+click-ext  EQUAL  stock rc=30 n=833 4.4s | tree rc=30 n=833 2.8s 
+PARITY PASS
+done

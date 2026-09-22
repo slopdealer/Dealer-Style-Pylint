@@ -1,0 +1,116 @@
+Subject: [PATCH 01/58] astroid: recognize ordinary definition positions before tokenizing
+
+Mechanism: Recognize single-line ASCII def, async def and class prefixes with regexes;
+retain the tokenizer path and its customization guard.
+
+Necessary condition: the matched name must equal the raw AST definition name; a nonmatching
+shape cannot justify the shortcut and uses the original tokenizer.
+
+Measured effect: Inherited S005/base bytes. The supplied S005 digest has no isolated
+position timing; its T4 M003 composite screen was +1.091% (2/2), not an
+estimate for this mechanism.
+The primary S005 controller-facts receipt records confirmation +0.7726%
+(8/8) versus incumbent, RSS growth 0.1239%; this confirms the
+historical composite, not this isolated base component.
+
+Assumptions and limits: ordinary source prefixes and unchanged tokenizer hook; Unicode/escaped
+headers and tokenizer replacement use fallback. Constructor/tokenizer
+customization outside these checks is not newly certified.
+
+Contract: this patch claims only the necessary condition and assumptions
+above. Its measured effect is not additive unless the cited evidence says so.
+
+Evidence: /opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/knowledge/S005.md
+Evidence: /opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/knowledge/S005.controller-facts.json
+
+---
+diff -ruN --strip-trailing-cr a/astroid/astroid/rebuilder.py b/astroid/astroid/rebuilder.py
+--- a/astroid/astroid/rebuilder.py
++++ b/astroid/astroid/rebuilder.py
+@@ -9,6 +9,7 @@
+ from __future__ import annotations
+ 
+ import ast
++import re
+ import itertools
+ import sys
+ import token
+@@ -56,6 +57,13 @@
+ }
+ 
+ 
++# Keep custom tokenizer hooks on the ordinary path, including their errors.
++_DEFAULT_GENERATE_TOKENS = generate_tokens
++
++_RE_FUNC_DEF: Final = re.compile(r"^(\s*)(def)\s+([a-zA-Z_][a-zA-Z0-9_]*)")
++_RE_ASYNC_FUNC_DEF: Final = re.compile(r"^(\s*)(async)\s+(def)\s+([a-zA-Z_][a-zA-Z0-9_]*)")
++_RE_CLASS_DEF: Final = re.compile(r"^(\s*)(class)\s+([a-zA-Z_][a-zA-Z0-9_]*)")
++
+ # noinspection PyMethodMayBeStatic
+ class TreeRebuilder:
+     """Rebuilds the _ast tree to become an Astroid tree."""
+@@ -102,7 +110,7 @@
+     ) -> Context:
+         return CONTEXT_CLASSES.get(type(node.ctx), Context.Load)
+ 
+-    def _get_position_info(
++    def _stock_get_position_info(
+         self,
+         node: ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef,
+         parent: nodes.ClassDef | nodes.FunctionDef | nodes.AsyncFunctionDef,
+@@ -164,6 +172,55 @@
+             end_col_offset=t.end[1],
+         )
+ 
++
++    def _get_position_info(
++        self,
++        node: ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef,
++        parent: nodes.ClassDef | nodes.FunctionDef | nodes.AsyncFunctionDef,
++    ) -> Position | None:
++        """Return position information for ClassDef and FunctionDef nodes with regex fast-path."""
++        if generate_tokens is not _DEFAULT_GENERATE_TOKENS:
++            return self._stock_get_position_info(node, parent)
++        if not self._data:
++            return None
++        try:
++            line_idx = node.lineno - 1
++            if 0 <= line_idx < len(self._data):
++                line = self._data[line_idx]
++                if isinstance(parent, nodes.AsyncFunctionDef):
++                    m = _RE_ASYNC_FUNC_DEF.match(line)
++                    if m is not None and m.group(4) == node.name:
++                        return Position(
++                            lineno=node.lineno,
++                            col_offset=len(m.group(1)),
++                            end_lineno=node.lineno,
++                            end_col_offset=m.end(4),
++                        )
++                elif isinstance(parent, nodes.FunctionDef):
++                    m = _RE_FUNC_DEF.match(line)
++                    if m is not None and m.group(3) == node.name:
++                        return Position(
++                            lineno=node.lineno,
++                            col_offset=len(m.group(1)),
++                            end_lineno=node.lineno,
++                            end_col_offset=m.end(3),
++                        )
++                else:
++                    m = _RE_CLASS_DEF.match(line)
++                    if m is not None and m.group(3) == node.name:
++                        return Position(
++                            lineno=node.lineno,
++                            col_offset=len(m.group(1)),
++                            end_lineno=node.lineno,
++                            end_col_offset=m.end(3),
++                        )
++        except Exception:
++            pass
++
++        # Transparent fallback to stock tokenizer
++        return self._stock_get_position_info(node, parent)
++
++
+     def visit_module(
+         self, node: ast.Module, modname: str, modpath: str, package: bool
+     ) -> nodes.Module:

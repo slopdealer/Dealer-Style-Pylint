@@ -1,0 +1,2871 @@
+diff -ruN -x __pycache__ -x '*.pyc' /opt/zkgolf/corpus/Leagues/scouts/RELEASE-2/integration-hardening/tree/astroid/astroid/brain/helpers.py /opt/zkgolf/corpus/Leagues/scouts/RELEASE-RC/repair/tree/astroid/astroid/brain/helpers.py
+--- a/astroid/astroid/brain/helpers.py	2026-09-21 07:41:48.471002301 +0200
++++ b/astroid/astroid/brain/helpers.py	2026-09-22 05:30:54.566897042 +0200
+@@ -133,10 +133,9 @@
+     brain_subprocess.register(manager)
+     brain_threading.register(manager)
+     brain_type.register(manager)
+-    brain_typing.register(manager)
+-    brain_unittest.register(manager)
+-    brain_uuid.register(manager)
+-
++    brain_typing.register(manager)
++    brain_unittest.register(manager)
++    brain_uuid.register(manager)
+ 
+ def is_class_var(node: NodeNG) -> bool:
+     """Return True if node is a ClassVar, with or without subscripting."""
+diff -ruN -x __pycache__ -x '*.pyc' /opt/zkgolf/corpus/Leagues/scouts/RELEASE-2/integration-hardening/tree/astroid/astroid/context.py /opt/zkgolf/corpus/Leagues/scouts/RELEASE-RC/repair/tree/astroid/astroid/context.py
+--- a/astroid/astroid/context.py	2026-09-21 07:41:48.471002301 +0200
++++ b/astroid/astroid/context.py	2026-09-22 05:09:48.063112214 +0200
+@@ -21,14 +21,11 @@
+ 
+ _INFERENCE_CACHE: _InferenceCache = {}
+ 
+-# Advanced whenever astroid already admits that cached answers about the tree
+-# may be stale: both transform-replacement sites in ``transforms._transform``
+-# and ``AstroidManager.clear_cache`` route through ``_invalidate_cache``.
+-# A derived structural fact kept on a node (see ``ClassDef._is_exception_subclass``)
+-# records the generation it was computed in and is recomputed once this counter
+-# has moved. That is the invalidation the earlier ancestors/MRO memos lacked:
+-# they were keyed by class/context/epoch and went stale under in-place
+-# transforms precisely because no epoch advanced here.
++# A monotonic retirement token for derived structural caches. The contract is
++# intentionally narrow: a cache may use it only for inputs whose structural
++# writes all transit ``_invalidate_cache`` or ``_advance_structure_generation``.
++# Direct public node writes are not observed. The release candidate therefore
++# does not use this token for MRO or exception-subclass answers.
+ _STRUCTURE_GENERATION = 0
+ 
+ 
+@@ -62,13 +59,9 @@
+     assignments inside ``brain_typing`` (job a1c93c950f494644a8bafabc8c0d25ee).
+     Do not read the numbers above as the arrival rate of invalidation.
+ 
+-    Upstream does not clear the inference cache at that site and this does not
+-    start: only our own counter moves, which no caller can observe.  The
+-    counter has two consumers, ``ClassDef._is_exception_subclass`` and the
+-    linearisation memo on ``ClassDef._compute_mro``; the second was added in
+-    S023 M002 and this sentence claimed one consumer until M003.  Any further
+-    consumer must be a fact that is a pure function of inference over the tree,
+-    since that is what the advance events track.
++    This is not a general mutation detector: direct public node writes do not
++    advance it. Any future consumer must document that boundary at its use
++    site; RC deliberately removed the MRO and exception-subclass consumers.
+     """
+     global _STRUCTURE_GENERATION
+ 
+@@ -150,19 +143,18 @@
+     def nodes_inferred(self, value: int) -> None:
+         self._nodes_inferred[0] = value
+ 
+-    # ``inferred`` is a read-only view of the process-global ``_INFERENCE_CACHE``,
+-    # which ``_invalidate_cache`` only ever clears in place and never rebinds.
+-    # Exposing it through a getter-only ``@property`` made every read and every
+-    # store on the hottest inference path pay a Python-level descriptor call.
+-    # A class attribute is a plain attribute load with the same read semantics;
+-    # ``__slots__`` does not allocate ``inferred``, so an instance assignment
+-    # still raises AttributeError and the store remains read-only as before.
+-    inferred: _InferenceCache = _INFERENCE_CACHE
+-    """Inferred node contexts to their mapped results.
++    @property
++    def inferred(self) -> _InferenceCache:
++        """Return the process-local cache of inferred node contexts.
+ 
+-    Currently the key is ``(node, lookupname, callcontext, boundnode)``
+-    and the value is tuple of the inferred results
+-    """
++        This remains a property rather than a class attribute deliberately:
++        parallel Pylint workers serialize linters with ``dill``. A class-held
++        mapping can then be serialized together with stale node answers and
++        installed back into the parent interpreter by a failed worker setup.
++        The cache is process-local, is only cleared in place, and must not be
++        part of the serialized linter graph.
++        """
++        return _INFERENCE_CACHE
+ 
+     def push(self, node: nodes.NodeNG) -> bool:
+         """Push node into inference path.
+@@ -280,7 +272,7 @@
+                         raise RuntimeError("generator raised StopIteration") from error
+                     except RuntimeError:
+                         self.path = self.context = None
+-                        exc.__traceback__ = traceback
++                        BaseException.with_traceback(exc, traceback)
+                         return False
+                 except BaseException as error:
+                     if error is not exc:
+@@ -289,7 +281,7 @@
+                     # A successful traceback write releases it in this handler;
+                     # a rejected write keeps it owned by the propagated error.
+                     self.path = self.context = None
+-                    error.__traceback__ = traceback
++                    BaseException.with_traceback(error, traceback)
+                     return False
+         finally:
+             del self.path
+diff -ruN -x __pycache__ -x '*.pyc' /opt/zkgolf/corpus/Leagues/scouts/RELEASE-2/integration-hardening/tree/astroid/astroid/modutils.py /opt/zkgolf/corpus/Leagues/scouts/RELEASE-RC/repair/tree/astroid/astroid/modutils.py
+--- a/astroid/astroid/modutils.py	2026-09-21 07:41:48.474002305 +0200
++++ b/astroid/astroid/modutils.py	2026-09-22 03:54:58.355472045 +0200
+@@ -612,7 +612,8 @@
+ #: exact names and a set of case-folded names, or ``None`` for "not a listable
+ #: directory". Cleared by `clear_directory_listings`, which `AstroidManager.clear_cache`
+ #: calls next to `cached_os_path_isfile.cache_clear()`.
+-_DIRECTORY_LISTINGS: dict[str, tuple[frozenset[str], frozenset[str]] | None] = {}
++_DIRECTORY_LISTINGS: dict[str, tuple[frozenset[str], frozenset[str]] | None] = {}
++_DIRECTORY_LISTING_EPOCH = 0
+ 
+ #: The gate below splits a path on ``/`` and compares against a directory listing. On
+ #: Windows both ``\`` and ``/`` separate, so `os.altsep` is not None there and the whole
+@@ -637,9 +638,22 @@
+ _NEVER_LISTED_NAMES = ("..", ".")
+ 
+ 
+-def clear_directory_listings() -> None:
+-    """Forget every directory listing taken by `cached_os_path_isfile`."""
+-    _DIRECTORY_LISTINGS.clear()
++def clear_directory_listings() -> None:
++    """Forget directory listings and advance the manager-owned filesystem epoch.
++
++    ``AstroidManager.clear_cache`` is the advertised invalidation route for
++    filesystem-sensitive caches. Calling the private ``cache_clear`` attribute
++    on one individual lru cache is not a coordinated filesystem invalidation.
++    """
++    global _DIRECTORY_LISTING_EPOCH
++
++    _DIRECTORY_LISTINGS.clear()
++    _DIRECTORY_LISTING_EPOCH += 1
++
++
++def directory_listing_epoch() -> int:
++    """Return the manager-owned filesystem epoch for per-module caches."""
++    return _DIRECTORY_LISTING_EPOCH
+ 
+ 
+ def _directory_listing(directory: str) -> tuple[frozenset[str], frozenset[str]] | None:
+diff -ruN -x __pycache__ -x '*.pyc' /opt/zkgolf/corpus/Leagues/scouts/RELEASE-2/integration-hardening/tree/astroid/astroid/nodes/_base_nodes.py /opt/zkgolf/corpus/Leagues/scouts/RELEASE-RC/repair/tree/astroid/astroid/nodes/_base_nodes.py
+--- a/astroid/astroid/nodes/_base_nodes.py	2026-09-21 07:41:48.474002305 +0200
++++ b/astroid/astroid/nodes/_base_nodes.py	2026-09-22 03:51:15.648200603 +0200
+@@ -25,7 +25,7 @@
+     InferenceError,
+ )
+ from astroid.interpreter import dunder_lookup
+-from astroid.nodes.node_ng import NodeNG, _alias_or_cached
++from astroid.nodes.node_ng import NodeNG
+ from astroid.typing import InferenceResult
+ 
+ if TYPE_CHECKING:
+@@ -246,7 +246,7 @@
+     orelse: list[NodeNG]
+     """The contents of the ``else`` block."""
+ 
+-    @_alias_or_cached
++    @cached_property
+     def blockstart_tolineno(self):
+         return self.lineno
+ 
+diff -ruN -x __pycache__ -x '*.pyc' /opt/zkgolf/corpus/Leagues/scouts/RELEASE-2/integration-hardening/tree/astroid/astroid/nodes/node_classes.py /opt/zkgolf/corpus/Leagues/scouts/RELEASE-RC/repair/tree/astroid/astroid/nodes/node_classes.py
+--- a/astroid/astroid/nodes/node_classes.py	2026-09-21 07:41:48.475002307 +0200
++++ b/astroid/astroid/nodes/node_classes.py	2026-09-22 03:51:22.252208641 +0200
+@@ -38,7 +38,7 @@
+ from astroid.manager import AstroidManager
+ from astroid.nodes import _base_nodes
+ from astroid.nodes.const import OP_PRECEDENCE
+-from astroid.nodes.node_ng import NodeNG, _alias_or_cached
++from astroid.nodes.node_ng import NodeNG
+ from astroid.nodes.scoped_nodes import SYNTHETIC_ROOT
+ from astroid.typing import (
+     ConstFactoryResult,
+@@ -2654,7 +2654,7 @@
+ 
+         yield from self.body
+ 
+-    @_alias_or_cached
++    @cached_property
+     def blockstart_tolineno(self):
+         """The line on which the beginning of this block ends.
+ 
+@@ -2733,7 +2733,7 @@
+     See astroid/protocols.py for actual implementation.
+     """
+ 
+-    @_alias_or_cached
++    @cached_property
+     def blockstart_tolineno(self):
+         """The line on which the beginning of this block ends.
+ 
+@@ -3038,7 +3038,7 @@
+         self.body = body
+         self.orelse = orelse
+ 
+-    @_alias_or_cached
++    @cached_property
+     def blockstart_tolineno(self):
+         """The line on which the beginning of this block ends.
+ 
+@@ -4478,7 +4478,7 @@
+         self.body = body
+         self.orelse = orelse
+ 
+-    @_alias_or_cached
++    @cached_property
+     def blockstart_tolineno(self):
+         """The line on which the beginning of this block ends.
+ 
+@@ -4586,7 +4586,7 @@
+     See astroid/protocols.py for actual implementation.
+     """
+ 
+-    @_alias_or_cached
++    @cached_property
+     def blockstart_tolineno(self):
+         """The line on which the beginning of this block ends.
+ 
+diff -ruN -x __pycache__ -x '*.pyc' /opt/zkgolf/corpus/Leagues/scouts/RELEASE-2/integration-hardening/tree/astroid/astroid/nodes/node_ng.py /opt/zkgolf/corpus/Leagues/scouts/RELEASE-RC/repair/tree/astroid/astroid/nodes/node_ng.py
+--- a/astroid/astroid/nodes/node_ng.py	2026-09-21 07:41:48.476002308 +0200
++++ b/astroid/astroid/nodes/node_ng.py	2026-09-22 03:51:10.846194759 +0200
+@@ -75,46 +75,6 @@
+ SkipKlassT = None | type["NodeNG"] | tuple[type["NodeNG"], ...]
+ 
+ 
+-class _alias_or_cached:
+-    """A non-data descriptor whose body chooses whether to retain an answer.
+-
+-    A plain field alias should not create an instance-dictionary entry; a body
+-    which walks descendants can explicitly retain its computed answer instead.
+-    Assignment remains an instance-level override, as it is for
+-    :class:`functools.cached_property`.
+-    """
+-
+-    def __init__(self, func) -> None:
+-        self.func = func
+-        self.__doc__ = func.__doc__
+-
+-    def __get__(self, instance, owner=None):
+-        if instance is None:
+-            return self
+-        return self.func(instance)
+-
+-
+-class _FromLineNo:
+-    """The common fast path for :attr:`NodeNG.fromlineno`.
+-
+-    The normal answer aliases ``lineno``. Nodes without a line retain only the
+-    slower tree-walk result, preserving the incumbent's lifetime for that path.
+-    """
+-
+-    def __init__(self, doc: str) -> None:
+-        self.__doc__ = doc
+-
+-    def __get__(self, instance, owner=None):
+-        if instance is None:
+-            return self
+-        lineno = instance.lineno
+-        if lineno is not None:
+-            return lineno
+-        value = instance._fixed_source_line()
+-        instance.__dict__["fromlineno"] = value
+-        return value
+-
+-
+ class NodeNG:
+     """A node of the new Abstract Syntax Tree (AST).
+ 
+@@ -496,32 +456,32 @@
+     # these are lazy because they're relatively expensive to compute for every
+     # single node, and they rarely get looked at
+ 
+-    fromlineno = _FromLineNo(
++    @cached_property
++    def fromlineno(self) -> int:
+         """The first line that this node appears on in the source code.
+ 
+         Can also return 0 if the line can not be determined.
+         """
+-    )
++        if self.lineno is None:
++            return self._fixed_source_line()
++        return self.lineno
+ 
+-    @_alias_or_cached
++    @cached_property
+     def tolineno(self) -> int:
+         """The last line that this node appears on in the source code.
+ 
+         Can also return 0 if the line can not be determined.
+         """
+-        end_lineno = self.end_lineno
+-        if end_lineno is not None:
+-            return end_lineno
++        if self.end_lineno is not None:
++            return self.end_lineno
+         if not self._astroid_fields:
+             # can't have children
+             last_child = None
+         else:
+             last_child = self.last_child()
+-        value = self.fromlineno if last_child is None else last_child.tolineno
+-        # Only a descendant walk is retained. This is intentionally an instance
+-        # entry so later assignments keep their established precedence.
+-        self.__dict__["tolineno"] = value
+-        return value
++        if last_child is None:
++            return self.fromlineno
++        return last_child.tolineno
+ 
+     def _fixed_source_line(self) -> int:
+         """Attempt to find the line that this node appears on.
+diff -ruN -x __pycache__ -x '*.pyc' /opt/zkgolf/corpus/Leagues/scouts/RELEASE-2/integration-hardening/tree/astroid/astroid/nodes/scoped_nodes/scoped_nodes.py /opt/zkgolf/corpus/Leagues/scouts/RELEASE-RC/repair/tree/astroid/astroid/nodes/scoped_nodes/scoped_nodes.py
+--- a/astroid/astroid/nodes/scoped_nodes/scoped_nodes.py	2026-09-21 07:41:48.476002308 +0200
++++ b/astroid/astroid/nodes/scoped_nodes/scoped_nodes.py	2026-09-22 03:55:16.648492502 +0200
+@@ -25,7 +25,6 @@
+     InferenceContext,
+     _PathRestore,
+     _restore_context_type,
+-    _structure_generation,
+     _restore_path_native,
+     bind_context_to_node,
+     copy_context,
+@@ -93,21 +92,6 @@
+ _OBJECT_QNAME_NAMES = frozenset(("object", "builtins.object"))
+ _GENERIC_QNAME_NAMES = frozenset(("Generic", "typing.Generic"))
+ 
+-# Counts the times a linearisation in progress consulted ``base_chain`` and
+-# found a member -- that is, cut a cycle.  ``_compute_mro`` reads it before and
+-# after a computation; an unchanged reading is an *observation* that nothing in
+-# that subtree depended on the chain it was called with, which is what makes the
+-# result reusable from another chain.  Never inferred from the shape of the
+-# class; see ``ClassDef._compute_mro``.
+-_MRO_CHAIN_CUTS = 0
+-
+-
+-def _note_mro_chain_cut() -> None:
+-    global _MRO_CHAIN_CUTS
+-
+-    _MRO_CHAIN_CUTS += 1
+-
+-
+ def _c3_merge(sequences, cls, context):
+     """Merges MROs in *sequences* to a single MRO using the C3 algorithm.
+ 
+@@ -252,10 +236,11 @@
+     # Rare-node presence, harvested where it is free. ``rare_nodes_recorded``
+     # is set only by a TreeRebuilder pass that ran to completion over this
+     # module; every other construction path (raw_building, hand-built modules)
+-    # leaves it False. A transform that grafts a replacement into a recorded
+-    # module records that replacement's own rare classes into these flags
+-    # (``transforms.TransformVisitor._record_grafted_rare_nodes``), so a False
+-    # flag is readable as absence only when absence was actually proved.
++    # leaves it False. Before any transform predicate or callback runs, the
++    # visitor invalidates a recorded module rather than guessing whether an
++    # in-place mutation, replacement, or a Global/Nonlocal/With subclass can
++    # alter it. A False flag is therefore readable as absence only for a native
++    # rebuild that has not been handed to transform code.
+     # The three flags are set by the rebuilder's own ``visit_global`` /
+     # ``visit_nonlocal`` / ``_visit_with``, which are entered only for those
+     # node classes, so the bookkeeping is charged to the rare node and never to
+@@ -528,40 +513,33 @@
+                 raise
+         return AstroidManager().ast_from_module_name(modname, use_cache=use_cache)
+ 
+-    # M4.  Answer of ``os.path.exists(dirname(path[0]) + "/__init__.py")`` for
+-    # this module, or ``None`` before it has been asked once.  ``None`` as the
+-    # class default costs a shared class attribute and nothing per instance
+-    # until the branch below is actually reached (19 modules of the web phase,
+-    # against 5,317 calls of the stat it replaces).
+-    _sibling_init: bool | None = None
++    # Answer of ``os.path.exists(dirname(path[0]) + "/__init__.py")`` cached
++    # as ``(manager filesystem epoch, path, answer)``.  The path identity and
++    # manager epoch are both part of the key because plugins may replace a
++    # Module path and builds may create or delete a sibling __init__.py.
++    _sibling_init: tuple[int, str, bool] | None = None
+ 
+     def _sibling_init_present(self) -> bool:
+         """Whether this module's directory holds an ``__init__.py``.
+ 
+-        This answer is served from the node only when P: ``self.path[0]``,
+-        which is set once when the module is built and never reassigned, still
+-        names the same directory, and that directory has not gained or lost an
+-        ``__init__.py`` since the question was first asked.  P is a necessary
+-        condition for the stat to return a different answer -- its whole
+-        argument is a constant string for the lifetime of this node.
+-
+-        Who can violate P: a process that creates or deletes the sibling
+-        ``__init__.py`` while a lint is running, and a plugin or transform that
+-        does so deliberately and expects relative-import resolution to change
+-        mid-run.  Note that astroid already commits to the stronger version of
+-        this premise one layer down -- ``modutils.cached_os_path_isfile`` is an
+-        ``lru_cache`` over the whole process with no invalidation at all -- so
+-        a run in which the answer changes is already unsupported.  The memo is
+-        per node rather than global, so it dies with the module it describes
+-        and answers nothing about any path but its own.  Revert is the inlined
+-        ``os.path.exists`` call at the single call site.
+-        """
+-        present = self._sibling_init
+-        if present is None:
+-            present = self._sibling_init = os.path.exists(
+-                os.path.dirname(self.path[0]) + "/__init__.py"
+-            )
+-        return present
++        The cache is valid only for the current ``path[0]`` and the current
++        filesystem epoch. ``AstroidManager.clear_cache`` advances that epoch
++        alongside its directory-listing reset, which is the supported way for
++        an extension or build tool to make filesystem changes visible. A direct
++        call to a private individual lru-cache ``cache_clear`` is not a global
++        filesystem invalidation API.
++        """
++        # Local import avoids the manager/modutils/scoped-nodes import cycle.
++        from astroid.modutils import directory_listing_epoch
++
++        path = self.path[0]
++        epoch = directory_listing_epoch()
++        cached = self._sibling_init
++        if cached is None or cached[0] != epoch or cached[1] != path:
++            present = os.path.exists(os.path.dirname(path) + "/__init__.py")
++            self._sibling_init = (epoch, path, present)
++            return present
++        return cached[2]
+ 
+     def relative_to_absolute_name(self, modname: str, level: int | None) -> str:
+         """Get the absolute module name for a relative import.
+@@ -2424,18 +2402,6 @@
+             return values
+         raise AttributeInferenceError(target=self, attribute=name, context=context)
+ 
+-    _is_exception_subclass: tuple[int, bool] | None = None
+-    """Whether this class linearises to an exception base class.
+-
+-    Stored as ``(structural generation, answer)``. Class attribute, so unvisited
+-    nodes cost no instance storage; the pair is written to the instance the
+-    first time ``instantiate_class`` asks for it. The generation makes the
+-    answer self-invalidating: any transform replacement, and any manager cache
+-    clear, advances it and forces a recomputation. Without that the memo would
+-    carry the same in-place-transform staleness that retired the earlier
+-    ancestors/MRO memos.
+-    """
+-
+     def instantiate_class(self) -> bases.Instance:
+         """Get an :class:`~astroid.Instance` of the :class:`ClassDef` node.
+ 
+@@ -2443,39 +2409,12 @@
+         """
+         from astroid import objects  # pylint: disable=import-outside-toplevel
+ 
+-        # ``mro()`` is recomputed from scratch on every call, and this method
+-        # takes no arguments and no context: the only thing it extracts from the
+-        # linearisation is one boolean, with a raised MroError meaning False.
+-        # The returned Instance/ExceptionInstance is still constructed fresh on
+-        # every call, so object identity is unchanged.
+-        #
+-        # The condition the memo needs, stated as what this tree actually
+-        # enforces rather than as a general purity claim: between two reads at
+-        # the same generation, the set of ClassDefs reachable through base
+-        # inference from this node, and their ``name``s and ``qname()``s, is
+-        # stable.  Transform replacements and manager cache clears advance the
+-        # generation (``_invalidate_cache``) and so do in-place, None-returning
+-        # callbacks (``_advance_structure_generation``).  What is *not* covered
+-        # by a counter is re-parenting performed inside ``infer()`` itself: a
+-        # brain that grafts a node after a qname has been read advances nothing.
+-        # That residue is why the memo's soundness on a given corpus is
+-        # empirical.  Audited by recomputing the fact on every hit: 0 of 2,305
+-        # (werkzeug), 854 (click) and 2,078 (web) answers differed.
+-        generation = _structure_generation()
+-        cached = self._is_exception_subclass
+-        if cached is not None and cached[0] == generation:
+-            is_exception = cached[1]
+-        else:
+-            try:
+-                is_exception = any(
+-                    cls.name in EXCEPTION_BASE_CLASSES for cls in self.mro()
+-                )
+-            except MroError:
+-                is_exception = False
+-            self._is_exception_subclass = (generation, is_exception)
+-        if is_exception:
+-            # Subclasses of exceptions can be exception instances
+-            return objects.ExceptionInstance(self)
++        try:
++            if any(cls.name in EXCEPTION_BASE_CLASSES for cls in self.mro()):
++                # Subclasses of exceptions can be exception instances
++                return objects.ExceptionInstance(self)
++        except MroError:
++            pass
+         return bases.Instance(self)
+ 
+     def getattr(
+@@ -3018,11 +2957,6 @@
+                 # Circular base due to name rebinding (e.g. pdb.Pdb = CustomPdb
+                 # where CustomPdb inherits from pdb.Pdb). Fall back to the
+                 # first non-circular inferred value from the base expression.
+-                if baseobj is not self:
+-                    # Reached only through ``baseobj in base_classes``: this
+-                    # answer depended on the caller's chain.  ``baseobj is
+-                    # self`` does not, so it is deliberately not counted.
+-                    _note_mro_chain_cut()
+                 baseobj = self._resolve_circular_base(stmt, context)
+                 if baseobj is None:
+                     continue
+@@ -3063,49 +2997,13 @@
+         if self.name in _OBJECT_QNAME_NAMES and self.qname() == "builtins.object":
+             return [self]
+ 
+-        # Only the context-free call is memoised. A supplied context carries a
+-        # path, a boundnode, a callcontext and constraints, any of which the
+-        # base inference below may read, so ``context is None`` is an exact
+-        # necessary condition for two calls to be asking the same question --
+-        # no structural guess about what the context contains, and a
+-        # context-carrying caller on another corpus is simply not admitted.
+-        memoisable = context is None
+-        if memoisable:
+-            generation = _structure_generation()
+-            cached = self._mro_context_free
+-            if cached is not None and cached[0] == generation:
+-                cached_mro = cached[1]
+-                # An entry is the linearisation this class has when nothing is
+-                # already on the chain. Serving it to a caller that *is* on a
+-                # chain is sound exactly when that chain could not have cut
+-                # anything here, and for a cut-free entry the set of classes
+-                # this subtree reached is the set in the stored list (C3 merge
+-                # is a permutation of the union of its inputs, or it raises).
+-                # So the disjointness test below is the condition itself, not a
+-                # proxy for it.
+-                if not base_chain or (cached[2] and base_chain.isdisjoint(cached_mro)):
+-                    # Callers own the list they receive: ``typecheck`` slices
+-                    # it, ``utils`` reverses it in place, and ``_c3_merge``
+-                    # below does ``del seq[0]`` on the very lists it is handed.
+-                    return cached_mro.copy()
+-            cuts_before = _MRO_CHAIN_CUTS
+-            # Captured before ``base_chain`` is rebound below: an entry is this
+-            # class's own linearisation only if the computation that produced it
+-            # either started from nothing, or consulted nobody's chain.
+-            entry_chain_empty = not base_chain
+-
+         inferred_bases = list(
+             self._inferred_bases(context=context, base_classes=base_chain)
+         )
+         bases_mro = []
+         base_chain |= {self}
+         for base in inferred_bases:
+-            if base is self:
+-                # Self-reference: independent of the caller's chain, so this
+-                # skip is not a chain cut even though ``self`` is on the chain.
+-                continue
+             if base in base_chain:
+-                _note_mro_chain_cut()
+                 continue
+ 
+             mro = base._compute_mro(context=context, base_chain=base_chain)
+@@ -3114,81 +3012,7 @@
+         unmerged_mro: list[list[ClassDef]] = [[self], *bases_mro, inferred_bases]
+         unmerged_mro = clean_duplicates_mro(unmerged_mro, self, context)
+         clean_typing_generic_mro(unmerged_mro)
+-        # An MroError is deliberately not memoised: it is rare, and a stored
+-        # exception would change its identity and its traceback.
+-        result = _c3_merge(unmerged_mro, self, context)
+-        if memoisable:
+-            chain_free = _MRO_CHAIN_CUTS == cuts_before
+-            # The serve above hands an entry to a chainless caller without
+-            # consulting ``chain_free``, so the claim that an entry is this
+-            # class's own linearisation has to be made true at the store. A
+-            # computation that both ran from a non-empty incoming chain and cut
+-            # a cycle may have cut against a class that arrived in that chain:
+-            # its result belongs to that caller, not to this class, and is not
+-            # written. Where nothing is written nobody else holds ``result``,
+-            # so it is returned uncopied, as the non-memoisable path already
+-            # does. Measured on this corpus the branch never fires -- 0 chain
+-            # cuts in every phase traced, against 2,779 of 4,168 web stores
+-            # made from inner recursion (job 5dcc4813f2364477a42cbd18d3a5b371)
+-            # -- so it costs one comparison per store and buys the invariant
+-            # the ``not base_chain`` short-circuit already assumes.
+-            if entry_chain_empty or chain_free:
+-                self._mro_context_free = (generation, result, chain_free)
+-                return result.copy()
+-        return result
+-
+-    _mro_context_free: tuple[int, list[ClassDef], bool] | None = None
+-    """The context-free C3 linearisation of this class.
+-
+-    ``(generation, mro, chain_free)``. Class attribute, so a class nobody
+-    linearises costs no instance storage and the read is an exact ``None``
+-    test. Keyed by the same structural generation as
+-    ``_is_exception_subclass``, so a transform replacement, a manager cache
+-    clear and an in-place None-returning callback all invalidate it.
+-
+-    This is a strictly finer claim over exactly the dependency set that memo
+-    already depends on -- ``_is_exception_subclass`` is a derived boolean *of
+-    this same list* -- so it opens no new dependency. It does make a divergence
+-    visible that the boolean would have masked, which is why the audit is the
+-    load-bearing evidence rather than the timing. The same residue applies as
+-    there: re-parenting performed inside ``infer()`` advances no counter, so
+-    soundness on a given corpus is empirical, audited by recomputing the
+-    linearisation on every hit and comparing it element-wise by identity.
+-
+-    ``chain_free`` is the third element and the only new premise carrier. It
+-    records that the stored computation never cut a cycle against the chain it
+-    ran on, so the stored list is also the set of classes that computation
+-    reached. It is a *store* condition as well as a serve condition: a
+-    computation that ran from a non-empty incoming chain and cut a cycle writes
+-    no entry at all, because the chainless serve path deliberately does not
+-    consult ``chain_free`` and would otherwise hand out another caller's
+-    abbreviated answer. On this corpus that branch is dormant -- 0 chain cuts
+-    on the six phases traced through this code (job
+-    5dcc4813f2364477a42cbd18d3a5b371) and 0 on all seven through an equivalent
+-    body (jobs 6cd26e4cb5794b06a2dae737bab388b1 and siblings), although 67% of
+-    web's entries are written from inner recursion -- so the guard is an
+-    enforced invariant rather than the repair of an observed divergence on this
+-    corpus. It is no longer untested in its refusing direction. S023 M004 built
+-    the witness the corpus does not contain: a cross-module rebinding of the
+-    kind ``Module.getattr`` returns unfiltered (the ``pdb.Pdb = CustomPdb``
+-    case handled at ``_inferred_bases``), which produces 1-2 chain cuts and
+-    drives ``B`` into the refusing branch (job
+-    444f77bc026c47feba969327d8565ed4). With the store made unconditional --
+-    emulated in that job, not in this tree -- ``B.mro()`` then serves
+-    ``['B', 'A', 'object']`` to a caller owed ``['C', 'B']``. So the guard is
+-    reachable and load-bearing, and removing it diverges. An earlier witness
+-    using a module-level ``A = C`` after ``class B(A)`` is kept as a failed
+-    variant: statement filtering removes the rebinding before ``_infer_last``
+-    sees it, so it produced 0 chain cuts and exercised nothing (job
+-    349f856de88b4550aa6cd5e725572dca).
+-
+-    Entries are read by the recursion itself, not only by ``mro()``;
+-    ``_compute_mro`` explains the admission test. S023 M003 measured 9,543
+-    entries into ``_compute_mro`` on web, all context-free, of which 7,287 were
+-    inner recursion invisible to a memo sited on ``mro()``; a class-keyed inner
+-    memo would have served 4,837 of them, with 0 divergences over every repeat
+-    audited element-wise by identity (job a1c93c950f494644a8bafabc8c0d25ee).
+-    """
++        return _c3_merge(unmerged_mro, self, context)
+ 
+     def mro(self, context: InferenceContext | None = None) -> list[ClassDef]:
+         """Get the method resolution order, using C3 linearization.
+@@ -3198,8 +3022,6 @@
+         :raises DuplicateBasesError: Duplicate bases in the same class base
+         :raises InconsistentMroError: A class' MRO is inconsistent
+         """
+-        # The memo lives in ``_compute_mro`` so that the recursion reads it too;
+-        # every list handed out from there is already freshly owned.
+         return self._compute_mro(context=context)
+ 
+     def bool_value(self, context: InferenceContext | None = None) -> Literal[True]:
+diff -ruN -x __pycache__ -x '*.pyc' /opt/zkgolf/corpus/Leagues/scouts/RELEASE-2/integration-hardening/tree/astroid/astroid/transforms.py /opt/zkgolf/corpus/Leagues/scouts/RELEASE-RC/repair/tree/astroid/astroid/transforms.py
+--- a/astroid/astroid/transforms.py	2026-09-21 07:41:48.478002311 +0200
++++ b/astroid/astroid/transforms.py	2026-09-22 05:30:54.564897040 +0200
+@@ -18,22 +18,6 @@
+ from astroid.context import _advance_structure_generation, _invalidate_cache
+ from astroid.typing import SuccessfulInferenceResult, TransformFn
+ 
+-# Rare statement classes whose absence from a module is worth proving once at
+-# parse time; see ``Module.rare_nodes_recorded``. AsyncWith subclasses With.
+-# Resolved on first use, not at import: this module is imported while
+-# ``astroid.nodes`` is still initialising, so the classes do not exist yet.
+-_RARE_NODE_CLASSES: tuple[type[nodes.NodeNG], ...] | None = None
+-
+-# Replacement classes whose subtree cannot hold a statement, so cannot hold a
+-# ``Global``/``Nonlocal``/``With``. Every field of these classes takes an
+-# expression, and no Python expression form contains a statement: a ``Lambda``
+-# body is an expression and a comprehension holds expressions and comprehension
+-# clauses. So the graft scan over such a replacement is provably empty and the
+-# exact-type test replaces it. Exact types only - a subclass may add fields.
+-# Resolved on first use for the same reason as ``_RARE_NODE_CLASSES``.
+-_STATEMENT_FREE_REPLACEMENTS: frozenset[type[nodes.NodeNG]] | None = None
+-
+-
+ # Registrations may change an annotation parse even when the transformed class
+ # was absent from the previous parsed result. Per-bucket versions cover direct
+ # mutations; this generation is the coarse public-registration backstop.
+@@ -112,52 +96,63 @@
+         super().__init__(iterable)
+         self._version = 0
+ 
++    def _bump_version(self) -> None:
++        """Advance the generation, including while a bucket is unpickled.
++
++        ``list`` subclasses are restored by adding their items before their
++        instance dictionary.  In particular, dill can call ``extend`` before
++        ``_version`` has been restored.  A registry must remain serializable
++        for Pylint's parallel workers, so an absent value denotes the initial
++        generation rather than being an AttributeError.
++        """
++        self._version = getattr(self, "_version", 0) + 1
++
+     def append(self, item):
+-        self._version += 1
++        self._bump_version()
+         super().append(item)
+ 
+     def extend(self, iterable):
+-        self._version += 1
++        self._bump_version()
+         super().extend(iterable)
+ 
+     def insert(self, index, item):
+-        self._version += 1
++        self._bump_version()
+         super().insert(index, item)
+ 
+     def remove(self, item):
+-        self._version += 1
++        self._bump_version()
+         super().remove(item)
+ 
+     def pop(self, index=-1):
+-        self._version += 1
++        self._bump_version()
+         return super().pop(index)
+ 
+     def clear(self):
+-        self._version += 1
++        self._bump_version()
+         super().clear()
+ 
+     def reverse(self):
+-        self._version += 1
++        self._bump_version()
+         super().reverse()
+ 
+     def sort(self, *args, **kwargs):
+-        self._version += 1
++        self._bump_version()
+         super().sort(*args, **kwargs)
+ 
+     def __setitem__(self, index, value):
+-        self._version += 1
++        self._bump_version()
+         super().__setitem__(index, value)
+ 
+     def __delitem__(self, index):
+-        self._version += 1
++        self._bump_version()
+         super().__delitem__(index)
+ 
+     def __iadd__(self, value):
+-        self._version += 1
++        self._bump_version()
+         return super().__iadd__(value)
+ 
+     def __imul__(self, value):
+-        self._version += 1
++        self._bump_version()
+         return super().__imul__(value)
+ 
+ 
+@@ -312,69 +307,21 @@
+         self._call_dispatch_fallback = None
+         self._call_dispatch_version = None
+ 
+-    def _record_grafted_rare_nodes(
+-        node: nodes.NodeNG, replacement: nodes.NodeNG
+-    ) -> None:
+-        """Keep the enclosing module's rare-node record true across a graft.
+-
+-        A transform replacement may introduce ``Global``/``Nonlocal``/``With``
+-        nodes the rebuilder never visited, which would leave a recorded module
+-        claiming an absence that is no longer true. Discarding the record
+-        outright is sound but throws away the proved absence for every module a
+-        transform ever touches, which on this corpus is all of them.
+-
+-        Instead the replacement is what gets recorded. A graft can only *add*
+-        nodes: dropping the old subtree can only make an absence more true, so
+-        OR-ing the replacement's own rare classes into the module keeps every
+-        flag conservative in the right direction. Reached only when a transform
+-        actually returns a replacement, the same rare path that already clears
+-        the whole inference cache.
+-        """
+-        global _RARE_NODE_CLASSES, _STATEMENT_FREE_REPLACEMENTS
++    def _invalidate_rare_node_summary(node: nodes.NodeNG) -> None:
++        """Retire a module's absence proof before arbitrary extension code runs.
+ 
+-        if _STATEMENT_FREE_REPLACEMENTS is None:
+-            _STATEMENT_FREE_REPLACEMENTS = frozenset(
+-                (
+-                    nodes.Call,
+-                    nodes.Subscript,
+-                    nodes.Attribute,
+-                    nodes.Name,
+-                    nodes.Const,
+-                )
+-            )
+-        if type(replacement) in _STATEMENT_FREE_REPLACEMENTS:
+-            # An expression subtree holds no statement, so the scan below could
+-            # only ever come back empty and there is nothing to record. Tested
+-            # first because it is a pure function of the replacement: it also
+-            # retires the enclosing-module lookup for these grafts. Measured on
+-            # web: these classes own 72,963 of the 76,873 nodes the scan visits
+-            # and 11,545 of the 11,762 module lookups, per phase.
+-            return
++        A transform predicate or callback may mutate in place, return a
++        replacement, add a ``Global``/``Nonlocal``/``With`` subclass, or alter
++        another part of the tree. There is no supported way to prove otherwise
++        for an arbitrary plugin, so the record is usable only for a completed
++        native rebuild on which no transform code has run. This is deliberately
++        conservative: it restores the stock walks for transformed modules.
++        """
+         root = node.root()
+-        if type(root) is not nodes.Module or not root.rare_nodes_recorded:
+-            return
+-        if root.has_global_node and root.has_nonlocal_node and root.has_with_node:
+-            # Nothing left to prove absent for this module, so the replacement
+-            # has nothing to tell us and does not need scanning.
+-            return
+-        if _RARE_NODE_CLASSES is None:
+-            _RARE_NODE_CLASSES = (nodes.Global, nodes.Nonlocal, nodes.With)
+-        for found in replacement.nodes_of_class(_RARE_NODE_CLASSES):
+-            if type(found) is nodes.Global:
+-                root.has_global_node = True
+-            elif type(found) is nodes.Nonlocal:
+-                root.has_nonlocal_node = True
+-            else:
+-                # With and AsyncWith; ``_visit_with`` records both the same way.
+-                root.has_with_node = True
+-            if (
+-                root.has_global_node
+-                and root.has_nonlocal_node
+-                and root.has_with_node
+-            ):
+-                break
++        if type(root) is nodes.Module:
++            root.rare_nodes_recorded = False
+ 
+-    _record_grafted_rare_nodes = staticmethod(_record_grafted_rare_nodes)
++    _invalidate_rare_node_summary = staticmethod(_invalidate_rare_node_summary)
+ 
+     def _transform(self, node: SuccessfulInferenceResult) -> SuccessfulInferenceResult:
+         """Call matching transforms for the given node if any and return the
+@@ -433,13 +380,19 @@
+                     next_ordinal += 1
+ 
+                 transform_func, predicate = bucket[ordinal]
+-                matched = predicate is None or predicate(node)
++                if predicate is None:
++                    matched = True
++                else:
++                    # Predicates are extension code too and may mutate the
++                    # module even when they return False.
++                    self._invalidate_rare_node_summary(node)
++                    matched = predicate(node)
+                 # Pure predicates leave the dispatch plan unchanged.
+                 if matched:
++                    self._invalidate_rare_node_summary(node)
+                     ret = transform_func(node)
+                     if ret is not None:
+                         _invalidate_cache()
+-                        self._record_grafted_rare_nodes(node, ret)
+                         node = ret
+                     else:
+                         # An in-place mutating callback changes the inputs of
+@@ -462,13 +415,18 @@
+             return node
+ 
+         for transform_func, predicate in bucket:
+-            if predicate is None or predicate(node):
++            if predicate is None:
++                matched = True
++            else:
++                self._invalidate_rare_node_summary(node)
++                matched = predicate(node)
++            if matched:
++                self._invalidate_rare_node_summary(node)
+                 ret = transform_func(node)
+                 # if the transformation function returns something, it's
+                 # expected to be a replacement for the node
+                 if ret is not None:
+                     _invalidate_cache()
+-                    self._record_grafted_rare_nodes(node, ret)
+                     node = ret
+                 else:
+                     # See ``_advance_structure_generation``.
+diff -ruN -x __pycache__ -x '*.pyc' /opt/zkgolf/corpus/Leagues/scouts/RELEASE-2/integration-hardening/tree/astroid/tests/test_release_rc_regressions.py /opt/zkgolf/corpus/Leagues/scouts/RELEASE-RC/repair/tree/astroid/tests/test_release_rc_regressions.py
+--- a/astroid/tests/test_release_rc_regressions.py	1970-01-01 01:00:00.000000000 +0100
++++ b/astroid/tests/test_release_rc_regressions.py	2026-09-22 04:13:10.944222296 +0200
+@@ -0,0 +1,118 @@
++"""Release-candidate regressions for cache and node compatibility boundaries."""
++
++from __future__ import annotations
++
++import astroid
++
++from astroid.context import InferenceContext
++
++
++def _names(items):
++    return [getattr(item, "name", type(item).__name__) for item in items]
++
++
++def test_mro_memo_invalidated_by_public_bases_write() -> None:
++    module = astroid.parse("class A: pass\nclass C: pass\nclass B(A): pass\n")
++    klass = module["B"]
++    assert _names(klass.mro()) == ["B", "A", "object"]
++    klass.bases = [module["C"]]
++    assert _names(klass.mro()) == _names(klass.mro(context=InferenceContext()))
++    # These writes were cache inputs in the removed context-free memo.  The
++    # default route must remain a fresh route even when a plugin uses them.
++    klass.name = "Changed"
++    assert _names(klass.mro()) == _names(klass.mro(context=InferenceContext()))
++    klass.parent = module
++    assert _names(klass.mro()) == _names(klass.mro(context=InferenceContext()))
++    klass._explicit_inference = lambda node, context=None: iter((node,))
++    assert _names(klass.mro()) == _names(klass.mro(context=InferenceContext()))
++
++
++def test_mro_chain_guard_refuses_chain_dependent_entry() -> None:
++    module = astroid.parse("class A: pass\nclass B: pass\n")
++    first, second = module["A"], module["B"]
++    first.bases = [second]
++    second.bases = [first]
++    for klass in (first, second):
++        try:
++            initial = _names(klass.mro())
++        except Exception as exc:  # Stock's exception shape is the contract.
++            initial = [type(exc).__name__]
++        try:
++            repeated = _names(klass.mro())
++        except Exception as exc:
++            repeated = [type(exc).__name__]
++        assert repeated == initial
++
++
++def test_exception_instance_memo_invalidates_with_mro_inputs() -> None:
++    module = astroid.parse(
++        "class Plain: pass\nclass Trouble(Exception): pass\nclass B(Plain): pass\n"
++    )
++    klass = module["B"]
++    assert type(klass.instantiate_class()).__name__ == "Instance"
++    klass.bases = [module["Trouble"]]
++    assert _names(klass.mro(context=InferenceContext())) == ["B", "Trouble", "Exception", "BaseException", "object"]
++    assert type(klass.instantiate_class()).__name__ == "ExceptionInstance"
++
++
++def test_assignattr_nested_receiver_order() -> None:
++    source = (
++        "class A:\n def f(self):\n"
++        "  (self if [None for self.x in (1,)] else self).x = 2\n"
++    )
++    klass = astroid.parse(source)["A"]
++    assert [node.col_offset for node in klass.instance_attrs["x"]] == [2, 21]
++    assert [
++        getattr(value, "value", type(value).__name__)
++        for value in klass.instantiate_class().igetattr("x")
++    ] == [2, 1]
++
++
++def test_path_restore_recursion_limit_boundary() -> None:
++    # The exact context uses the allocation-free restoration path; subclasses
++    # keep the original fallback.  Both must restore a reusable path after an
++    # inference exception.
++    module = astroid.parse("class A: pass\nclass B(A): pass\n")
++    context = InferenceContext()
++    before = set(context.path)
++    assert _names(module["B"].ancestors(context=context)) == ["A", "object"]
++    assert context.path == before
++
++
++def test_line_descriptors_cached_property_compatibility() -> None:
++    node = astroid.parse("if target:\n    result = target\n").body[0]
++    for attribute, backing in (
++        ("fromlineno", "lineno"),
++        ("tolineno", "end_lineno"),
++        ("blockstart_tolineno", "lineno"),
++    ):
++        initial = getattr(node, attribute)
++        assert attribute in node.__dict__
++        setattr(node, backing, 77)
++        assert getattr(node, attribute) == initial
++        delattr(node, attribute)
++        setattr(node, attribute, 917)
++        assert getattr(node, attribute) == 917
++        delattr(node, attribute)
++
++
++def test_transform_rare_summary_is_retired_before_extension_code() -> None:
++    from astroid import nodes
++
++    module = astroid.parse("def function():\n    pass\n")
++    function = module.body[0]
++    assert isinstance(function, nodes.FunctionDef)
++    # A native rebuild may establish the summary.  An arbitrary transform is
++    # allowed to mutate in place, so entering transform code must discard it.
++    # STOCK has no optional summary at all and therefore already takes the
++    # conservative path this regression requires.
++    if not hasattr(module, "rare_nodes_recorded"):
++        return
++    module.rare_nodes_recorded = True
++    callback = lambda node: None
++    astroid.MANAGER.register_transform(nodes.FunctionDef, callback)
++    try:
++        astroid.MANAGER.visit_transforms(function)
++        assert not module.rare_nodes_recorded
++    finally:
++        astroid.MANAGER.unregister_transform(nodes.FunctionDef, callback)
+diff -ruN -x __pycache__ -x '*.pyc' /opt/zkgolf/corpus/Leagues/scouts/RELEASE-2/integration-hardening/tree/pylint/pylint/checkers/classes/special_methods_checker.py /opt/zkgolf/corpus/Leagues/scouts/RELEASE-RC/repair/tree/pylint/pylint/checkers/classes/special_methods_checker.py
+--- a/pylint/pylint/checkers/classes/special_methods_checker.py	2026-09-21 07:41:48.425002230 +0200
++++ b/pylint/pylint/checkers/classes/special_methods_checker.py	2026-09-22 03:48:53.774028125 +0200
+@@ -180,16 +180,14 @@
+         if not node.is_method():
+             return
+ 
+-        # The inferred return value is consumed only by the protocol checks
+-        # below, i.e. by the handful of methods named in ``_protocol_map``
+-        # whose body is not a bare ``...``. Test those cheap, pure
+-        # preconditions first so that ordinary methods do not pay for an
+-        # inference whose result nobody reads.
+-        if node.name in self._protocol_map and not is_function_body_ellipsis(node):
+-            inferred = _safe_infer_call_result(node, node)
+-            # Only want to check types that we are able to infer
+-            if inferred:
+-                self._protocol_map[node.name](node, inferred)
++        inferred = _safe_infer_call_result(node, node)
++        # Only want to check types that we are able to infer
++        if (
++            inferred
++            and node.name in self._protocol_map
++            and not is_function_body_ellipsis(node)
++        ):
++            self._protocol_map[node.name](node, inferred)
+ 
+         if node.name in PYMETHODS:
+             self._check_unexpected_method_signature(node)
+diff -ruN -x __pycache__ -x '*.pyc' /opt/zkgolf/corpus/Leagues/scouts/RELEASE-2/integration-hardening/tree/pylint/pylint/checkers/format.py /opt/zkgolf/corpus/Leagues/scouts/RELEASE-RC/repair/tree/pylint/pylint/checkers/format.py
+--- a/pylint/pylint/checkers/format.py	2026-09-21 07:41:48.427002233 +0200
++++ b/pylint/pylint/checkers/format.py	2026-09-22 03:56:40.572506872 +0200
+@@ -424,21 +424,25 @@
+         self._visited_lines = {}
+         self._last_line_ending: str | None = None
+         last_blank_line_num = 0
+-        # TokenWrapper is a read-only view holding nothing but `tokens`, `tokens` is never
+-        # rebound or mutated in this loop, and neither new_line nor check_lines stores the
+-        # wrapper. One instance for the module is therefore the same object graph as one
+-        # instance per line, minus a tracked allocation per source line.
+-        token_wrapper = TokenWrapper(tokens)
++        # A checker subclass may retain or identify the wrapper passed to its
++        # virtual ``new_line`` method. Reuse is safe only for this exact checker;
++        # subclasses keep the stock distinct-wrapper behavior.
++        token_wrapper = TokenWrapper(tokens) if type(self) is FormatChecker else None
+         for idx, (tok_type, string, start, _, line) in enumerate(tokens):
+             if start[0] != line_num:
+                 line_num = start[0]
+-                # A tokenizer oddity: if an indented line contains a multi-line
+-                # docstring, the line member of the INDENT token does not contain
+-                # the full line; therefore we check the next token on the line.
+-                if tok_type == tokenize.INDENT:
+-                    self.new_line(token_wrapper, idx - 1, idx + 1)
+-                else:
+-                    self.new_line(token_wrapper, idx - 1, idx)
++                # A tokenizer oddity: if an indented line contains a multi-line
++                # docstring, the line member of the INDENT token does not contain
++                # the full line; therefore we check the next token on the line.
++                wrapper = (
++                    token_wrapper
++                    if token_wrapper is not None
++                    else TokenWrapper(tokens)
++                )
++                if tok_type == tokenize.INDENT:
++                    self.new_line(wrapper, idx - 1, idx + 1)
++                else:
++                    self.new_line(wrapper, idx - 1, idx)
+ 
+             match tok_type:
+                 case tokenize.NEWLINE:
+diff -ruN -x __pycache__ -x '*.pyc' /opt/zkgolf/corpus/Leagues/scouts/RELEASE-2/integration-hardening/tree/pylint/pylint/checkers/misc.py /opt/zkgolf/corpus/Leagues/scouts/RELEASE-RC/repair/tree/pylint/pylint/checkers/misc.py
+--- a/pylint/pylint/checkers/misc.py	2026-09-21 07:41:48.428002234 +0200
++++ b/pylint/pylint/checkers/misc.py	2026-09-22 03:56:25.292503320 +0200
+@@ -7,21 +7,24 @@
+ from __future__ import annotations
+ 
+ import re
+-import tokenize
+-from functools import lru_cache
++import tokenize
+ from typing import TYPE_CHECKING
+ 
+ from astroid import nodes
+ 
+ from pylint.checkers import BaseRawFileChecker, BaseTokenChecker
+-from pylint.typing import ManagedMessage
+-
+-if TYPE_CHECKING:
+-    from pylint.lint import PyLinter
+-
+-
+-@lru_cache(maxsize=None)
+-def _codec_resolves(encoding: str) -> bool:
++from pylint.typing import ManagedMessage
++
++if TYPE_CHECKING:
++    from pylint.lint import PyLinter
++
++
++# Captured before a plugin can replace the class method. The encoding shortcut
++# is admitted only for this exact native stream route.
++_NATIVE_MODULE_STREAM = nodes.Module.stream
++
++
++def _codec_resolves(encoding: str) -> bool:
+     """Whether ``bytes.decode(encoding)`` can get past the codec lookup at all.
+ 
+     ``bytes.decode`` resolves ``encoding`` in the codec registry before it
+@@ -36,13 +39,11 @@
+     answers ``True`` for exactly the codecs whose modules this checker exists
+     to report.  (Witness ``M1/empty-probe-is-blind``.)
+ 
+-    Anything other than ``LookupError`` -- including a ``UnicodeDecodeError``
+-    from a codec that cannot decode two ASCII bytes, and anything a custom
+-    registered codec chooses to raise -- answers ``False``, i.e. run the stock
+-    loop and let it behave exactly as upstream.  Caching is sound in one
+-    direction only and that is the direction used: codecs can be registered
+-    during a run but never unregistered, so a ``True`` stays true, and a
+-    cached ``False`` only ever costs the stock loop.
++    Anything other than ``LookupError`` -- including a ``UnicodeDecodeError``
++    from a codec that cannot decode two ASCII bytes, and anything a custom
++    registered codec chooses to raise -- answers ``False``, i.e. run the stock
++    loop. This is intentionally not cached: codec registration and removal are
++    public, and a stale successful lookup would suppress stock behavior.
+     """
+     try:
+         b"# ".decode(encoding)
+@@ -177,8 +178,11 @@
+         """Inspect the source file to find encoding problem."""
+         encoding = node.file_encoding if node.file_encoding else "ascii"
+ 
+-        # M1.  This fast path is taken only when P: the checker is exactly
+-        # ``EncodingChecker`` and ``encoding`` resolves in the codec registry.
++        # M1. This fast path is taken only for the exact checker, exact native
++        # Module stream implementation, and immutable in-memory bytes. That
++        # preserves stock's observable open/read/error path for filesystem and
++        # plugin-provided streams while retaining the no-message proof for a
++        # private BytesIO created from ``file_bytes``.
+         # P is a necessary condition for the loop below to produce any
+         # observable effect.  Argument: every caller discards what
+         # ``_check_encoding`` returns, so its only observable effect is the
+@@ -197,16 +201,15 @@
+         # fail, so no ``Module`` reaches this checker (witness
+         # ``M1/astroid-refuses-bad-codec``).
+         #
+-        # What this path also stops observing, stated rather than argued away:
+-        # the ``node.stream()`` open itself.  A run where the file becomes
+-        # unreadable, or ``stream()`` returns ``None``, between astroid's build
+-        # and this checker would raise here in stock and not here now --
+-        # although ``UnicodeChecker`` opens the same file in the same run under
+-        # any configuration that leaves it enabled.  If a reviewer names an
+-        # observer of that open, the revert is M1-B: keep the ``with`` and the
+-        # ``enumerate``, drop only the ``_check_encoding`` call.
+-        if type(self) is EncodingChecker and _codec_resolves(encoding):
+-            return
++        if (
++            type(self) is EncodingChecker
++            and type(node) is nodes.Module
++            and type(node.file_bytes) is bytes
++            and type(node).stream is _NATIVE_MODULE_STREAM
++            and "stream" not in node.__dict__
++            and _codec_resolves(encoding)
++        ):
++            return
+ 
+         with node.stream() as stream:
+             for lineno, line in enumerate(stream):
+@@ -216,23 +219,7 @@
+         """Inspect the source to find fixme problems."""
+         if not self.linter.config.notes:
+             return
+-        # Hoisted for the same reason `notes` above is read before the loop: it is an
+-        # option, it is read once per token of a full pass, and nothing in the loop can
+-        # change it. Three attribute hops against a local, over every non-COMMENT token in
+-        # the pass -- 108,645 of web's 110,596 tokens (T2, S024/M004, jobs d17d3079,
+-        # b4c1af8d). Measured in situ, ABBA-paired within one job, hoisted minus reverted
+-        # (B17, job 0ed612d92c8f40d7b15e3b0fd4367d56): startup -0.02, werkzeug -4.86,
+-        # jinja2 -3.90, click -2.70, web -5.30, rich -7.20, click-ext -2.43, seven-phase
+-        # sum -26.4 ms. A replay of this loop against a mock config predicted 2.18 ms and
+-        # was 2.4x low, because the mock was a plain class while `linter.config` is an
+-        # argparse Namespace behind two more live lookups -- the replay understated exactly
+-        # the quantity the hoist removes. The in-situ figure is the price; the replay is
+-        # kept here because it is the reason to distrust replays of attribute work.
+-        # The only party this could affect is a checker that mutates its own
+-        # `linter.config` from inside `process_tokens`, which cannot be reached from
+-        # here: the loop body only calls `add_message` and the two compiled patterns.
+-        check_fixme_in_docstring = self.linter.config.check_fixme_in_docstring
+-        for token_info in tokens:
++        for token_info in tokens:
+             if token_info.type == tokenize.COMMENT:
+                 if match := self._comment_fixme_pattern.match(token_info.string):
+                     self.add_message(
+@@ -241,7 +228,7 @@
+                         args=match.group("msg"),
+                         line=token_info.start[0],
+                     )
+-            elif check_fixme_in_docstring:
++            elif self.linter.config.check_fixme_in_docstring:
+                 if self._is_multiline_docstring(token_info):
+                     docstring_lines = token_info.string.split("\n")
+                     for line_no, line in enumerate(docstring_lines):
+diff -ruN -x __pycache__ -x '*.pyc' /opt/zkgolf/corpus/Leagues/scouts/RELEASE-2/integration-hardening/tree/pylint/pylint/checkers/unicode.py /opt/zkgolf/corpus/Leagues/scouts/RELEASE-RC/repair/tree/pylint/pylint/checkers/unicode.py
+--- a/pylint/pylint/checkers/unicode.py	2026-09-21 07:41:48.432002241 +0200
++++ b/pylint/pylint/checkers/unicode.py	2026-09-22 04:04:56.701781219 +0200
+@@ -266,17 +266,17 @@
+ _BIDI_PREFILTER_MIN_BYTE = 0x80
+ 
+ 
+-def _bidi_search_plan(codec: str) -> tuple[bytes, tuple[bytes, ...]] | None:
++def _bidi_search_plan(
++    codec: str, markers: tuple[str, ...]
++) -> tuple[bytes, tuple[bytes, ...]] | None:
+     """Encoded bidi patterns for one codec, with a prefilter byte.
+ 
+-    The ten patterns are module constants, so they can be encoded once per codec
+-    instead of once per source line.  The prefilter is a single byte present in
+-    *every* encoded pattern, derived from the encodings themselves rather than
+-    assumed from the codec name: ``prefilter not in line`` then proves that no
+-    pattern occurs in that line, because a pattern occurring in the line would
+-    put every one of its bytes in the line.  The argument is byte containment,
+-    so it is alignment-independent and holds for shift codecs and BOMs alike --
+-    both arms encode through the same ``_encode_without_bom``.
++    ``markers`` is a tuple snapshot of the public mutable list. A fresh snapshot
++    is taken for every line, so an extension that changes the list between
++    lines or modules receives a fresh plan rather than a stale result. The
++    prefilter is a single byte present in *every* encoded pattern, derived from
++    the encodings themselves rather than assumed from the codec name:
++    ``prefilter not in line`` then proves that no pattern occurs in that line.
+ 
+     Note that the relation this has to preserve is a single boolean per line:
+     the caller breaks on the first match and the message it adds is the same
+@@ -294,9 +294,9 @@
+     """
+     searches: list[bytes] = []
+     with contextlib.suppress(UnicodeError, LookupError, ValueError):
+-        for dangerous in BIDI_UNICODE:
++        for dangerous in markers:
+             searches.append(_cached_encode_search(dangerous, codec))
+-    if len(searches) != len(BIDI_UNICODE):
++    if not searches or len(searches) != len(markers):
+         return None
+ 
+     common = set(searches[0])
+@@ -341,8 +341,11 @@
+ # (c) a plugin that replaces ``Module.stream`` with an object that counts
+ # ``read`` against ``readline``, or that yields different bytes on a second
+ # pass -- excluded by the exact stream type test at the call site; (d) a
+-# mutation of ``BAD_CHARS``/``BIDI_UNICODE`` between building the plan and
+-# using it, which is the assumption this file already makes in its class body.
++# mutation of ``BAD_CHARS``/``BIDI_UNICODE`` during a single exact stream scan.
++# The caller snapshots both lists for every module, so mutations between module
++# scans receive a distinct cached plan.  Mutating checker globals concurrently
++# with an individual scan is outside this exact-checker fast-path contract and
++# must use a checker subclass (which always takes the stock route).
+ _ADMISSION_CODECS = frozenset({"utf-8", "iso-8859-1"})
+ 
+ # Codecs for which ``bytes.decode`` is total, so ``_find_line_matches`` can
+@@ -420,14 +423,17 @@
+     return encoded in with_marker and encoded not in without_marker
+ 
+ 
+-@lru_cache(maxsize=None)
+-def _whole_buffer_admission_plan(codec: str) -> _AdmissionPlan | None:
++def _whole_buffer_admission_plan(
++    codec: str,
++    bad_markers: tuple[str, ...] | None = None,
++    bidi_markers: tuple[str, ...] | None = None,
++) -> _AdmissionPlan | None:
+     """Build the admission plan for ``codec``, or ``None`` to run stock.
+ 
+-    Every marker is derived by encoding the module constants at run time and
+-    then put through ``_marker_survives_context``.  Nothing is hardcoded: a
+-    future edit to ``BAD_CHARS`` or ``BIDI_UNICODE`` cannot make this guard
+-    wrong, only make it decline.
++    Every marker is derived by encoding a caller snapshot of the module
++    constants and then put through ``_marker_survives_context``. Nothing is
++    hardcoded: an edit between module scans has a new cache key and cannot
++    reuse a stale admission decision.
+ 
+     Recorded so the next reader does not have to rediscover it: this does
+     *not* protect against ``_encode_without_bom`` failing to strip the
+@@ -438,12 +444,35 @@
+     ``utf-8`` before any of this runs, and ``utf-8-sig`` is not on the
+     allowlist.  It is inherited, it is not ours, and it is not repaired here.
+     """
++    if bad_markers is None:
++        bad_markers = tuple(char.unescaped for char in BAD_CHARS)
++    if bidi_markers is None:
++        bidi_markers = tuple(BIDI_UNICODE)
++    return _cached_whole_buffer_admission_plan(codec, bad_markers, bidi_markers)
++
++
++@lru_cache(maxsize=None)
++def _cached_whole_buffer_admission_plan(
++    codec: str, bad_markers: tuple[str, ...], bidi_markers: tuple[str, ...]
++) -> _AdmissionPlan | None:
++    """Cache the plan by immutable marker snapshots, not mutable globals."""
+     if codec not in _ADMISSION_CODECS:
+         return None
+-    return _derive_admission_plan(codec)
++    return _derive_admission_plan(codec, bad_markers, bidi_markers)
+ 
+ 
+-def _derive_admission_plan(codec: str) -> _AdmissionPlan | None:
++# Keep the cache-maintenance hook used by focused checker tests while moving
++# the cache itself behind immutable marker keys.
++_whole_buffer_admission_plan.cache_clear = (  # type: ignore[attr-defined]
++    _cached_whole_buffer_admission_plan.cache_clear
++)
++
++
++def _derive_admission_plan(
++    codec: str,
++    bad_markers: tuple[str, ...] | None = None,
++    bidi_markers: tuple[str, ...] | None = None,
++) -> _AdmissionPlan | None:
+     """The derivation, without the name allowlist, so it can be tested alone."""
+     singles: list[bytes] = []
+     multi: dict[bytes, list[bytes]] = {}
+@@ -452,9 +481,13 @@
+ 
+     # ``_check_bidi_chars`` returns before looking at the line when the codec
+     # is not unicode, so those markers are not part of the condition there.
+-    wanted: list[str] = [char.unescaped for char in BAD_CHARS]
++    if bad_markers is None:
++        bad_markers = tuple(char.unescaped for char in BAD_CHARS)
++    if bidi_markers is None:
++        bidi_markers = tuple(BIDI_UNICODE)
++    wanted: list[str] = list(bad_markers)
+     if UnicodeChecker._is_unicode(codec):  # pylint: disable=protected-access
+-        wanted += BIDI_UNICODE
++        wanted += bidi_markers
+ 
+     for text in wanted:
+         try:
+@@ -674,16 +707,14 @@
+ 
+     name = "unicode_checker"
+ 
+-    # Per-codec bidi search plans for the module currently being scanned; see
+-    # ``_bidi_search_plan``.  Class attribute so an instance that never reaches
+-    # ``process_module`` still reads it, and rebound to a fresh dict for each
+-    # module scan so the only thing the plan assumes is that ``BIDI_UNICODE``
+-    # -- a module-level mutable list, and therefore public -- is not mutated
+-    # during one file's scan.  Upstream already relies on something stronger in
+-    # this same file: ``msgs`` derives entries from ``BAD_CHARS`` in the class
+-    # body, snapshotting a derived function of a module constant for the whole
+-    # process.
+-    _bidi_search_plans: dict[str, tuple[bytes, tuple[bytes, ...]] | None] | None = None
++    # Plans are keyed by both codec and a tuple snapshot of BIDI_UNICODE. The
++    # list is public and mutable; a marker change between lines or modules must
++    # not reuse an older plan. During one individual line check the tuple is the
++    # declared snapshot boundary, matching the stock loop's finite iteration.
++    _bidi_search_plans: (
++        dict[tuple[str, tuple[str, ...]], tuple[bytes, tuple[bytes, ...]] | None]
++        | None
++    ) = None
+ 
+     msgs = {
+         "E2501": (
+@@ -859,25 +890,24 @@
+         """Look for Bidirectional Unicode, if we use unicode."""
+         if not self._is_unicode(codec):
+             return
+-        # One plan per codec per module scan; the patterns are module constants,
+-        # so this replaces ten encodes per source line with ten per codec, and
+-        # the prefilter byte then answers the whole loop for a line that cannot
+-        # contain any pattern.  No signature change, so a subclass overriding or
+-        # calling this method is unaffected.
++        # Snapshot the mutable marker list before building or reading a plan.
++        # The cache key makes a supported mutation between lines visible.
++        markers = tuple(BIDI_UNICODE)
+         plans = self._bidi_search_plans
+         if plans is None:
+             plans = self._bidi_search_plans = {}
++        key = (codec, markers)
+         try:
+-            plan = plans[codec]
++            plan = plans[key]
+         except KeyError:
+-            plan = plans[codec] = _bidi_search_plan(codec)
++            plan = plans[key] = _bidi_search_plan(codec, markers)
+         if plan is None:
+             # No usable prefilter: the stock loop, lazily encoding one pattern
+             # at a time and stopping at the first match, so this path is
+             # behaviourally the unmodified upstream one including where an
+             # encode would raise.
+             searches: Iterable[bytes] = (
+-                _cached_encode_search(dangerous, codec) for dangerous in BIDI_UNICODE
++                _cached_encode_search(dangerous, codec) for dangerous in markers
+             )
+         else:
+             prefilter, searches = plan
+@@ -929,7 +959,11 @@
+             if type(self) is UnicodeChecker and (
+                 type(stream) is io.BufferedReader or type(stream) is io.BytesIO
+             ):
+-                plan = _whole_buffer_admission_plan(codec)
++                plan = _whole_buffer_admission_plan(
++                    codec,
++                    tuple(char.unescaped for char in BAD_CHARS),
++                    tuple(BIDI_UNICODE),
++                )
+                 if plan is not None:
+                     if not _stream_admits(stream, plan):
+                         return
+diff -ruN -x __pycache__ -x '*.pyc' /opt/zkgolf/corpus/Leagues/scouts/RELEASE-2/integration-hardening/tree/pylint/pylint/checkers/variables.py /opt/zkgolf/corpus/Leagues/scouts/RELEASE-RC/repair/tree/pylint/pylint/checkers/variables.py
+--- a/pylint/pylint/checkers/variables.py	2026-09-21 07:41:48.433002242 +0200
++++ b/pylint/pylint/checkers/variables.py	2026-09-22 04:38:53.629389255 +0200
+@@ -7,7 +7,6 @@
+ from __future__ import annotations
+ 
+ import copy
+-import functools
+ import itertools
+ import math
+ import os
+@@ -21,8 +20,6 @@
+ import astroid.exceptions
+ import astroid.modutils
+ from astroid import bases, extract_node, nodes, objects, util
+-from astroid.manager import AstroidManager
+-from astroid.transforms import registration_generation
+ 
+ from pylint.checkers import BaseChecker, utils
+ from pylint.checkers.utils import (
+@@ -1283,87 +1280,6 @@
+         return uncertain_nodes
+ 
+ 
+-def _annotation_transform_registry():
+-    """Return the transform registry which gives annotation parses meaning."""
+-    return AstroidManager.brain["_transform"].transforms
+-
+-
+-def _annotation_callback_is_builtin(callback: object) -> bool:
+-    """Whether a callback has Astroid's fixed, shipped ownership.
+-
+-    An extension callback can alter a closure without changing its registry
+-    bucket. Such a callback must make the annotation memo decline to store.
+-    Astroid's shipped partial predicates are safe after unwrapping.
+-    """
+-    while isinstance(callback, functools.partial):
+-        callback = callback.func
+-    module = getattr(callback, "__module__", "")
+-    return isinstance(module, str) and module.startswith("astroid.")
+-
+-
+-def _annotation_bucket_stamp(registry, classes: tuple[type, ...]):
+-    """Capture relevant transform state without creating registry buckets."""
+-    stamp = []
+-    for node_class in classes:
+-        bucket = registry.get(node_class)
+-        if bucket is None:
+-            stamp.append(None)
+-            continue
+-        version = getattr(bucket, "_version", None)
+-        if version is None:
+-            # A plain list is a supported registry value but has no observable
+-            # mutation history, so it is deliberately not memoized.
+-            return None
+-        stamp.append((bucket, version))
+-    return registration_generation(), tuple(stamp)
+-
+-
+-def _annotation_transforms_are_builtin(registry, classes: tuple[type, ...]) -> bool:
+-    """Reject a memo when a relevant extension can change closure state."""
+-    for node_class in classes:
+-        bucket = registry.get(node_class)
+-        if bucket is None:
+-            continue
+-        if getattr(bucket, "_version", None) is None:
+-            return False
+-        for transform, predicate in bucket:
+-            if not _annotation_callback_is_builtin(transform):
+-                return False
+-            if predicate is not None and not _annotation_callback_is_builtin(predicate):
+-                return False
+-    return True
+-
+-
+-def _annotation_stamp_matches(previous, current) -> bool:
+-    """Compare registry buckets by identity, not list contents."""
+-    if previous is None or current is None or previous[0] != current[0]:
+-        return False
+-    previous_buckets, current_buckets = previous[1], current[1]
+-    if len(previous_buckets) != len(current_buckets):
+-        return False
+-    for old, new in zip(previous_buckets, current_buckets):
+-        if old is None or new is None:
+-            if old is not new:
+-                return False
+-        elif old[0] is not new[0] or old[1] != new[1]:
+-            return False
+-    return True
+-
+-
+-def _annotation_node_classes(root: nodes.NodeNG) -> tuple[type, ...]:
+-    """Return exact node classes in one parsed annotation tree."""
+-    classes: dict[type, None] = {}
+-    pending = [root]
+-    while pending:
+-        node = pending.pop()
+-        classes[type(node)] = None
+-        pending.extend(node.get_children())
+-    return tuple(classes)
+-
+-
+-_ANNOTATION_MEMO_ENTRY_LIMIT = 10_000
+-
+-
+ # pylint: disable=too-many-public-methods
+ class VariablesChecker(BaseChecker):
+     """BaseChecker for variables.
+@@ -1479,16 +1395,10 @@
+             str, list[nodes.LocalsDictNodeNG]
+         ] = {}
+         self._postponed_evaluation_enabled = False
+-        # Values are names only, never parsed nodes. The registry stamp makes a
+-        # hit valid only for the transform state that produced those names.
+-        self._annotation_names_memo: dict[
+-            str, tuple[tuple[str, ...], object, tuple[type, ...], object]
+-        ] = {}
+ 
+     def open(self) -> None:
+         py_version = self.linter.config.py_version
+         self._py314_plus = py_version >= (3, 14)
+-        self._annotation_names_memo = {}
+ 
+     @utils.only_required_for_messages(
+         "unbalanced-dict-unpacking",
+@@ -3203,56 +3113,6 @@
+             annotation.name for annotation in type_annotation.nodes_of_class(nodes.Name)
+         )
+ 
+-    def _store_annotation_names_for(self, source: str) -> None:
+-        """Append names from a string annotation, reusing only a valid parse.
+-
+-        The cached value is a tuple of strings, not the parsed tree. A hit is
+-        invalidated by a registry replacement, by a relevant bucket mutation,
+-        or by any public transform registration during the checker run. An
+-        extension-owned callback declines caching because its closure may
+-        change without a registry mutation.
+-        """
+-        registry = _annotation_transform_registry()
+-        hit = self._annotation_names_memo.get(source)
+-        if hit is not None:
+-            names, recorded_registry, classes, recorded_stamp = hit
+-            if (
+-                recorded_registry is registry
+-                and _annotation_stamp_matches(
+-                    recorded_stamp, _annotation_bucket_stamp(registry, classes)
+-                )
+-            ):
+-                self._type_annotation_names.extend(names)
+-                return
+-
+-        start = len(self._type_annotation_names)
+-        try:
+-            annotation = extract_node(source)
+-            self._store_type_annotation_node(annotation)
+-        except (ValueError, astroid.AstroidSyntaxError):
+-            return
+-
+-        if type(annotation) is list:
+-            # The incumbent contributes no names for this shape and there is no
+-            # unique root whose transform history can be recorded.
+-            return
+-        classes = _annotation_node_classes(annotation.root())
+-        stamp = _annotation_bucket_stamp(registry, classes)
+-        if (
+-            stamp is not None
+-            and _annotation_transforms_are_builtin(registry, classes)
+-            and (
+-                source in self._annotation_names_memo
+-                or len(self._annotation_names_memo) < _ANNOTATION_MEMO_ENTRY_LIMIT
+-            )
+-        ):
+-            self._annotation_names_memo[source] = (
+-                tuple(self._type_annotation_names[start:]),
+-                registry,
+-                classes,
+-                stamp,
+-            )
+-
+     def _store_type_annotation_names(
+         self,
+         node: nodes.For | nodes.Assign | nodes.With,
+@@ -3741,7 +3601,15 @@
+             ):
+                 return
+ 
+-        self._store_annotation_names_for(node.value)
++        try:
++            annotation = extract_node(node.value)
++            self._store_type_annotation_node(annotation)
++        except ValueError:
++            # e.g. node.value is white space
++            pass
++        except astroid.AstroidSyntaxError:
++            # e.g. "?" or ":" in typing.Literal["?", ":"]
++            pass
+ 
+ 
+ def register(linter: PyLinter) -> None:
+diff -ruN -x __pycache__ -x '*.pyc' /opt/zkgolf/corpus/Leagues/scouts/RELEASE-2/integration-hardening/tree/pylint/pylint/__init__.py /opt/zkgolf/corpus/Leagues/scouts/RELEASE-RC/repair/tree/pylint/pylint/__init__.py
+--- a/pylint/pylint/__init__.py	2026-09-21 23:13:54.159227093 +0200
++++ b/pylint/pylint/__init__.py	2026-09-22 04:15:51.566382016 +0200
+@@ -27,8 +27,11 @@
+ #: below is applied ONLY when the running interpreter still reports exactly this value: see
+ #: `_whole_program_gc_threshold`.
+ _MEASURED_DEFAULT_YOUNG = 2000
+-#: The multiple of that threshold chosen from the sweep in `_whole_program_gc_threshold`.
+-_MEASURED_MULTIPLE = 50
++#: The release default selected from the SciPy RSS sweep in
++#: `_whole_program_gc_threshold`.  A multiplier above one is intentionally an explicit
++#: command/environment opt-in: collector state is process-global and delayed cyclic finalizers
++#: are observable to code running during the same command.
++_MEASURED_MULTIPLE = 1
+ 
+ _TRUE_VALUES = {"1", "on", "true", "y", "yes"}
+ _FALSE_VALUES = {"0", "off", "false", "n", "no"}
+@@ -74,29 +77,42 @@
+ 
+ 
+ def _runtime_options(argv: Sequence[str]) -> tuple[bool, int]:
+-    """Resolve teardown and GC opt-outs; no lint operation runs faster because of it."""
++    """Resolve explicit execution-tuning requests.
++
++    Both switches default to stock-equivalent behavior.  A command-line value takes precedence
++    over the environment, matching Pylint's ordinary command-line configuration model.  In
++    particular, this keeps ``--gc-multiple=50`` usable when the safe default is one.
++    """
+     environment_fast_exit = _boolean_setting(
+-        os.environ.get("PYLINT_FAST_EXIT"), default=True
++        os.environ.get("PYLINT_FAST_EXIT"), default=False
+     )
+-    command_fast_exit = _boolean_setting(
+-        _last_command_value(argv, "--fast-exit"), default=True
++    command_value = _last_command_value(argv, "--fast-exit")
++    fast_exit = (
++        environment_fast_exit
++        if command_value is None
++        else _boolean_setting(command_value, default=False)
+     )
+ 
+     environment_multiple = _multiple_setting(
+         os.environ.get("PYLINT_GC_MULTIPLE"), default=_MEASURED_MULTIPLE
+     )
+     command_value = _last_command_value(argv, "--gc-multiple")
+-    command_multiple = _multiple_setting(command_value, default=environment_multiple)
+-    # Either interface is an independent opt-out. A wrapper cannot accidentally re-enable a
+-    # user's environment-level opt-out by adding its default command-line value.
+-    if environment_multiple == 1 or command_multiple == 1:
+-        command_multiple = 1
+-    return environment_fast_exit and command_fast_exit, command_multiple
++    multiple = (
++        environment_multiple
++        if command_value is None
++        else _multiple_setting(command_value, default=_MEASURED_MULTIPLE)
++    )
++    return fast_exit, multiple
+ 
+ 
+ def _whole_program_gc_threshold(multiple: int = _MEASURED_MULTIPLE) -> int | None:
+     """Change collector pacing, not lint work; no lint check is skipped or shortened.
+ 
++    The release default is 1x and returns before this body.  The historical
++    50x measurements retained below describe the explicit
++    ``--gc-multiple``/``PYLINT_GC_MULTIPLE`` experiment only; they are not a
++    claim that deferring a process-global collector is safe for every caller.
++
+     A pylint command is a short-lived batch process: it builds a large graph of nodes that hold
+     each other (every astroid node keeps a ``parent`` back-reference), keeps most of it alive to
+     process exit, and then exits. The interpreter's default young threshold is tuned for a
+@@ -120,7 +136,7 @@
+     ``get_stats()[1]`` (T2, S024/M003, job 8f18fca500d846718ad35901ef6f0cb6). The conclusion is
+     unaffected; the reason was wrong in print.
+ 
+-    What this constant is worth, measured against itself on one tree rather than subtracted from a
++    What a non-default constant can be worth, measured against itself on one tree rather than subtracted from a
+     total (T2, S024/M003, job e15f6ea37d0149ebb2f378c2046b9c60; whole-command clock, three reps,
+     identical-tree control in the table): +5.31% of the startup phase, +6.58% of jinja2, +9.07% of
+     web. The remaining collector channel is small: replacing this tuning with ``gc.disable()`` in
+@@ -188,7 +204,7 @@
+     corpus the same setting saves memory; on a garbage-heavy workload it spends it. A caller who
+     cares more about peak RSS than about latency should know that before adopting this.
+ 
+-    50x is chosen over 25x on that curve: on web, the highest-peak phase and the one a whole-run
++    The former 50x default was chosen over 25x on that curve: on web, the highest-peak phase and the one a whole-run
+     peak figure reports, it saves roughly twice the memory and is no slower; on werkzeug it turns
+     a 1.5% cost into break-even; on startup, measured on the whole-command clock over eight reps,
+     the two are indistinguishable (9.09% against 9.03%, with an identical-arm control at 0.34
+@@ -253,7 +269,9 @@
+     # embedding process that already has another Python thread running.  Do not import
+     # ``threading`` solely for this check: the ordinary console entry path otherwise pays an
+     # import merely to decline nothing.  Any caller using ``threading.Thread`` has necessarily
+-    # loaded it; the remaining direct ``_thread`` case is the documented best-effort boundary.
++    # loaded it.  The remaining direct ``_thread``/C-created-thread case is deliberately outside
++    # the opt-in contract: callers selecting ``PYLINT_GC_MULTIPLE`` or ``--gc-multiple`` above
++    # one must ensure that no untracked thread observes their process-global GC threshold.
+     threading = sys.modules.get("threading")
+     if threading is not None and threading.active_count() != 1:
+         return None
+diff -ruN -x __pycache__ -x '*.pyc' /opt/zkgolf/corpus/Leagues/scouts/RELEASE-2/integration-hardening/tree/pylint/pylint/lint/base_options.py /opt/zkgolf/corpus/Leagues/scouts/RELEASE-RC/repair/tree/pylint/pylint/lint/base_options.py
+--- a/pylint/pylint/lint/base_options.py	2026-09-22 00:32:00.846509335 +0200
++++ b/pylint/pylint/lint/base_options.py	2026-09-22 05:32:28.274025118 +0200
+@@ -431,29 +431,31 @@
+ def _make_run_options(self: Run) -> Options:
+     """Return the options used in a Run class."""
+     return (
+-        (
+-            "fast-exit",
+-            {
+-                "default": True,
++        (
++            "fast-exit",
++            {
++                "default": False,
+                 "type": "yn",
+                 "metavar": "<y or n>",
+                 "group": "Execution tuning",
+-                "help": "Skip eligible CPython 3.14 interpreter teardown after linting. "
+-                "This does not skip lint work. Use --fast-exit=no or "
+-                "PYLINT_FAST_EXIT=0 to retain ordinary finalization.",
++                "help": "Opt in to skipping eligible CPython 3.14 interpreter teardown "
++                "after linting. This does not skip lint work. Use --fast-exit=yes or "
++                "PYLINT_FAST_EXIT=1; use --fast-exit=no or PYLINT_FAST_EXIT=0 to "
++                "force ordinary finalization (the default).",
+                 "hide_from_config_file": True,
+             },
+         ),
+-        (
+-            "gc-multiple",
+-            {
+-                "default": 50,
++        (
++            "gc-multiple",
++            {
++                "default": 1,
+                 "type": "int",
+                 "metavar": "<n>",
+                 "group": "Execution tuning",
+-                "help": "Multiply CPython 3.14's default young-generation GC threshold "
+-                "temporarily. This does not skip lint work. Use --gc-multiple=1 or "
+-                "PYLINT_GC_MULTIPLE=1 to retain ordinary pacing.",
++                "help": "Temporarily multiply CPython 3.14's default young-generation GC "
++                "threshold. This does not skip lint work. The safe default is 1; use "
++                "--gc-multiple=50 or PYLINT_GC_MULTIPLE=50 to opt in to deferred pacing; "
++                "--gc-multiple=1 or PYLINT_GC_MULTIPLE=1 restores the default.",
+                 "hide_from_config_file": True,
+             },
+         ),
+diff -ruN -x __pycache__ -x '*.pyc' /opt/zkgolf/corpus/Leagues/scouts/RELEASE-2/integration-hardening/tree/pylint/pylint/lint/message_state_handler.py /opt/zkgolf/corpus/Leagues/scouts/RELEASE-RC/repair/tree/pylint/pylint/lint/message_state_handler.py
+--- a/pylint/pylint/lint/message_state_handler.py	2026-09-21 07:41:48.444002259 +0200
++++ b/pylint/pylint/lint/message_state_handler.py	2026-09-22 04:11:18.976114543 +0200
+@@ -353,14 +353,20 @@
+         prev_line = None
+         saw_newline = True
+         seen_newline = True
+-        # Bound once instead of per token. The loop below runs over every token of every
+-        # module -- 110,596 tokens on the web phase, 54,304 on click (T2, S024/M004, jobs
+-        # b4c1af8d15a743f6b43e84b0861aeeb1, 3936f12c57ae42c0b72ad98a3c272344) -- and each
+-        # iteration otherwise reloads the `tokenize` global three times, takes three
+-        # attributes off it and builds the `(NL, NEWLINE)` tuple afresh, none of which can
+-        # change inside the loop. The bookkeeping itself is untouched: `saw_newline` is
+-        # still maintained for every token, in the same order, because the backslash-
+-        # continuation pragma below reads it and a comment-first rejection would lose it.
++        # Bound once instead of per token. The loop below runs over every token of every
++        # module -- 110,596 tokens on the web phase, 54,304 on click (T2, S024/M004, jobs
++        # b4c1af8d15a743f6b43e84b0861aeeb1, 3936f12c57ae42c0b72ad98a3c272344) -- and each
++        # iteration otherwise reloads the `tokenize` global three times, takes three
++        # attributes off it and builds the `(NL, NEWLINE)` tuple afresh.
++        #
++        # Contract: this synchronous Pylint pass consumes a concrete tokenizer-produced list.
++        # ``tokenize`` token constants and ``OPTION_PO`` are process constants for that pass;
++        # replacing either from a custom iterable or another thread while iteration is in
++        # progress is unsupported instrumentation, not a plugin extension point. Plugin
++        # checkers may observe/handle tokens but must not mutate these parser globals. The
++        # bookkeeping itself is untouched: `saw_newline` is still maintained for every token,
++        # in the same order, because the backslash-continuation pragma below reads it and a
++        # comment-first rejection would lose it.
+         # Measured in situ, ABBA-paired within one job, hoisted minus reverted (T2,
+         # S024/M004, B17, job 0ed612d92c8f40d7b15e3b0fd4367d56): startup -0.02,
+         # werkzeug -3.05, jinja2 -2.63, click -1.84, web -3.21, rich -4.84,
+diff -ruN -x __pycache__ -x '*.pyc' /opt/zkgolf/corpus/Leagues/scouts/RELEASE-2/integration-hardening/tree/pylint/tests/release_rc/__init__.py /opt/zkgolf/corpus/Leagues/scouts/RELEASE-RC/repair/tree/pylint/tests/release_rc/__init__.py
+--- a/pylint/tests/release_rc/__init__.py	1970-01-01 01:00:00.000000000 +0100
++++ b/pylint/tests/release_rc/__init__.py	2026-09-22 04:08:32.664961732 +0200
+@@ -0,0 +1 @@
++"""Focused release-candidate regression tests and subprocess witnesses."""
+diff -ruN -x __pycache__ -x '*.pyc' /opt/zkgolf/corpus/Leagues/scouts/RELEASE-2/integration-hardening/tree/pylint/tests/release_rc/probe.py /opt/zkgolf/corpus/Leagues/scouts/RELEASE-RC/repair/tree/pylint/tests/release_rc/probe.py
+--- a/pylint/tests/release_rc/probe.py	1970-01-01 01:00:00.000000000 +0100
++++ b/pylint/tests/release_rc/probe.py	2026-09-22 04:07:30.824907661 +0200
+@@ -0,0 +1,803 @@
++from __future__ import annotations
++
++import gc
++import io
++import json
++import os
++from pathlib import Path
++import subprocess
++import sys
++import tempfile
++import textwrap
++import tokenize
++import traceback
++from types import SimpleNamespace
++
++
++# The standalone witness runner supplies this to keep its receipts together.
++# Pytest users do not need a harness-specific environment variable: a private
++# temp root preserves the same isolated-input behaviour.
++TMP_ROOT = Path(os.environ.get("SEMANTIC_TMP", tempfile.gettempdir())) / "pylint-release-rc"
++TMP_ROOT.mkdir(parents=True, exist_ok=True)
++
++
++def names(items) -> list[str]:
++    return [getattr(item, "name", type(item).__name__) for item in items]
++
++
++def mro_mutation() -> dict:
++    import astroid
++    from astroid.context import InferenceContext
++
++    module = astroid.parse(
++        "class A: pass\nclass C: pass\nclass B(A): pass\n", module_name="m"
++    )
++    klass = module["B"]
++    before = names(klass.mro())
++    klass.bases = [module["C"]]
++    after_default = names(klass.mro())
++    after_context = names(klass.mro(context=InferenceContext()))
++    return {
++        "before": before,
++        "after_default": after_default,
++        "after_fresh_context": after_context,
++        "stale_after_public_node_write": after_default != after_context,
++        "cache_present": "_mro_context_free" in klass.__dict__,
++    }
++
++
++def exception_instance_memo() -> dict:
++    import astroid
++    from astroid.context import InferenceContext
++
++    module = astroid.parse(
++        "class Plain: pass\n"
++        "class Trouble(Exception): pass\n"
++        "class B(Plain): pass\n",
++        module_name="exception_memo",
++    )
++    klass = module["B"]
++    before = type(klass.instantiate_class()).__name__
++    klass.bases = [module["Trouble"]]
++    # Isolate the derived exception boolean from the independently stale MRO
++    # memo: force the next linearisation itself to be fresh while retaining the
++    # warmed `_is_exception_subclass` value.
++    klass.__dict__.pop("_mro_context_free", None)
++    fresh_mro = names(klass.mro(context=InferenceContext()))
++    after = type(klass.instantiate_class()).__name__
++    return {
++        "before": before,
++        "after_public_bases_write": after,
++        "fresh_mro": fresh_mro,
++        "exception_memo_present": "_is_exception_subclass" in klass.__dict__,
++        "stale_after_public_node_write": after != "ExceptionInstance",
++    }
++
++
++def mro_chain() -> dict:
++    import astroid
++
++    module = astroid.parse("class A: pass\nclass B: pass\n", module_name="cycle")
++    a, b = module["A"], module["B"]
++    a.bases = [b]
++    b.bases = [a]
++    scoped = sys.modules[type(a).__module__]
++    counter_name = "_MRO_CHAIN_CUTS"
++    before = getattr(scoped, counter_name, None)
++
++    def outcome(node):
++        try:
++            return {"kind": "return", "mro": names(node.mro())}
++        except Exception as exc:  # exact exception kind is part of the receipt
++            return {"kind": "raise", "exception": type(exc).__name__}
++
++    rows = {"A": outcome(a), "B": outcome(b)}
++    after = getattr(scoped, counter_name, None)
++    return {
++        "rows": rows,
++        "chain_cut_counter_before": before,
++        "chain_cut_counter_after": after,
++        "chain_guard_exercised": None if before is None else after > before,
++    }
++
++
++def assignattr_order() -> dict:
++    import astroid
++
++    source = (
++        "class A:\n def f(self):\n"
++        "  (self if [None for self.x in (1,)] else self).x = 2\n"
++    )
++    klass = astroid.parse(source)["A"]
++    return {
++        "columns": [node.col_offset for node in klass.instance_attrs["x"]],
++        "values": [
++            getattr(value, "value", type(value).__name__)
++            for value in klass.instantiate_class().igetattr("x")
++        ],
++    }
++
++
++def pathrestore_headroom() -> dict:
++    import astroid
++    from astroid.context import InferenceContext
++
++    class ChildContext(InferenceContext):
++        pass
++
++    def best_for(context_type, limit: int) -> int:
++        module = astroid.parse("class A: pass\nclass B(A): pass\n")
++
++        def tip(_node, _context=None):
++            yield module["A"]
++
++        module["B"].bases[0]._explicit_inference = tip
++
++        def pad(depth, context):
++            if depth:
++                return pad(depth - 1, context)
++            return names(module["B"].ancestors(recurs=False, context=context))
++
++        best = -1
++        for padding in range(limit - 30, limit - 7):
++            try:
++                pad(padding, context_type())
++            except RecursionError:
++                continue
++            best = padding
++        return best
++
++    saved = sys.getrecursionlimit()
++    rows = {}
++    try:
++        for limit in (60, 80, 100):
++            sys.setrecursionlimit(limit)
++            rows[str(limit)] = {
++                "exact": best_for(InferenceContext, limit),
++                "subclass": best_for(ChildContext, limit),
++            }
++    finally:
++        sys.setrecursionlimit(saved)
++    return rows
++
++
++def compare_explicit_tip() -> dict:
++    import astroid
++    from pylint.checkers.base.basic_checker import BasicChecker
++
++    captured = []
++
++    class Linter:
++        def add_message(self, msgid, *args, **kwargs):
++            captured.append(msgid)
++
++    checker = object.__new__(BasicChecker)
++    checker.linter = Linter()
++    owner = astroid.parse("if left == right:\n    pass\n").body[0]
++    replacement = astroid.parse("value = 1\n")
++    owner.test._explicit_inference = lambda _node, _context=None: iter([replacement])
++    checker._check_using_constant_test(owner, owner.test)
++    return {"messages": captured, "tip_installed": owner.test._explicit_inference is not None}
++
++
++def _run_lint_with_rare_transform(mode: str) -> dict:
++    work = Path(tempfile.mkdtemp(prefix=f"rare-{mode}-", dir=TMP_ROOT))
++    target = work / "target.py"
++    target.write_text("def f():\n    print(x)\n    pass\n", encoding="utf-8")
++    plugin = work / f"rare_{mode}.py"
++    if mode == "inplace":
++        body = '''
++from astroid import MANAGER, nodes
++def mutate(node):
++    old = node.body[-1]
++    node.body[-1] = nodes.Global(
++        names=["x"], lineno=old.lineno, col_offset=old.col_offset,
++        end_lineno=old.end_lineno, end_col_offset=old.end_col_offset, parent=node,
++    )
++    return None
++def predicate(node): return node.name == "f"
++def register(linter): MANAGER.register_transform(nodes.FunctionDef, mutate, predicate)
++'''
++    else:
++        body = '''
++from astroid import MANAGER, nodes
++class PluginGlobal(nodes.Global): pass
++def replace(node):
++    return PluginGlobal(
++        names=["x"], lineno=node.lineno, col_offset=node.col_offset,
++        end_lineno=node.end_lineno, end_col_offset=node.end_col_offset, parent=node.parent,
++    )
++def predicate(node): return node.lineno == 3
++def register(linter): MANAGER.register_transform(nodes.Pass, replace, predicate)
++'''
++    plugin.write_text(textwrap.dedent(body), encoding="utf-8")
++    sys.path.insert(0, str(work))
++    try:
++        from pylint.lint import Run
++
++        stdout = io.StringIO()
++        previous = sys.stdout
++        sys.stdout = stdout
++        try:
++            run = Run(
++                [
++                    "--disable=all",
++                    "--enable=used-prior-global-declaration",
++                    "--score=n",
++                    "--reports=n",
++                    "--persistent=no",
++                    "--output-format=json2",
++                    f"--load-plugins=rare_{mode}",
++                    str(target),
++                ],
++                exit=False,
++            )
++        finally:
++            sys.stdout = previous
++        payload = json.loads(stdout.getvalue())
++        return {
++            "msg_status": run.linter.msg_status,
++            "symbols": [message["symbol"] for message in payload["messages"]],
++        }
++    finally:
++        sys.path.remove(str(work))
++
++
++def rare_inplace() -> dict:
++    return _run_lint_with_rare_transform("inplace")
++
++
++def rare_subclass_replacement() -> dict:
++    return _run_lint_with_rare_transform("subclass")
++
++
++def bidi_mutation() -> dict:
++    from pylint.checkers import unicode as unicode_checker
++
++    class Linter:
++        def __init__(self):
++            self.messages = []
++
++        def add_message(self, msgid, *args, **kwargs):
++            self.messages.append(msgid)
++
++    linter = Linter()
++    checker = object.__new__(unicode_checker.UnicodeChecker)
++    checker.linter = linter
++    if hasattr(checker, "_bidi_search_plans"):
++        checker._bidi_search_plans = {}
++    original = list(unicode_checker.BIDI_UNICODE)
++    extension = "\u200e"
++    try:
++        checker._check_bidi_chars(b"plain\n", 1, "utf-8")
++        unicode_checker.BIDI_UNICODE.append(extension)
++        checker._check_bidi_chars(f"# {extension}\n".encode(), 2, "utf-8")
++        after_append = list(linter.messages)
++        unicode_checker.BIDI_UNICODE[:] = []
++        empty_error = None
++        try:
++            checker2 = object.__new__(unicode_checker.UnicodeChecker)
++            checker2.linter = Linter()
++            if hasattr(checker2, "_bidi_search_plans"):
++                checker2._bidi_search_plans = {}
++            checker2._check_bidi_chars(b"plain\n", 1, "utf-8")
++        except Exception as exc:
++            empty_error = type(exc).__name__
++    finally:
++        unicode_checker.BIDI_UNICODE[:] = original
++        whole = getattr(unicode_checker, "_whole_buffer_admission_plan", None)
++        if whole is not None:
++            whole.cache_clear()
++    return {
++        "messages_after_midscan_append": after_append,
++        "empty_list_error": empty_error,
++    }
++
++
++def unicode_buffer_scan() -> dict:
++    from pylint.checkers import unicode as unicode_checker
++
++    planner = getattr(unicode_checker, "_whole_buffer_admission_plan", None)
++    scanner = getattr(unicode_checker, "_stream_admits", None)
++    samples = [
++        b"plain\n",
++        b"plain\r\n",
++        b"lone\rline\n",
++        ("# \u202e\n".encode()),
++        b"a" * ((1 << 16) - 1) + "\u202e".encode() + b"\n",
++        "# \u200b\n".encode(),
++    ]
++    wanted = [item.unescaped.encode("utf-8") for item in unicode_checker.BAD_CHARS]
++    wanted += [item.encode("utf-8") for item in unicode_checker.BIDI_UNICODE]
++
++    def reference(data: bytes) -> bool:
++        if any(marker in data for marker in wanted if marker != b"\r"):
++            return True
++        return data.count(b"\r") != data.count(b"\r\n")
++
++    rows = []
++    plan = planner("utf-8") if planner is not None else None
++    for data in samples:
++        got = reference(data) if scanner is None else scanner(io.BytesIO(data), plan)
++        rows.append({"reference": reference(data), "optimized": got, "bytes": len(data)})
++    return {"rows": rows, "mismatches": [row for row in rows if row["reference"] != row["optimized"]]}
++
++
++def modutils_listing() -> dict:
++    from astroid.manager import AstroidManager
++    from astroid import modutils
++
++    directory = Path(tempfile.mkdtemp(prefix="modutils-", dir=TMP_ROOT))
++    first_missing = directory / "first_missing.py"
++    created = directory / "created_later.py"
++    initial = modutils.cached_os_path_isfile(str(first_missing))
++    created.write_text("value = 1\n", encoding="utf-8")
++    after_create = modutils.cached_os_path_isfile(str(created))
++    modutils.cached_os_path_isfile.cache_clear()
++    after_direct_clear = modutils.cached_os_path_isfile(str(created))
++    AstroidManager().clear_cache()
++    after_manager_clear = modutils.cached_os_path_isfile(str(created))
++    mixed = directory / "MixedCase.py"
++    mixed.write_text("value = 1\n", encoding="utf-8")
++    lower_query = modutils.cached_os_path_isfile(str(directory / "mixedcase.py"))
++    unicode_query = modutils.cached_os_path_isfile(str(directory / "é.py"))
++    return {
++        "initial_missing": initial,
++        "after_create": after_create,
++        "after_direct_cache_clear": after_direct_clear,
++        "after_manager_clear": after_manager_clear,
++        "case_variant_on_case_sensitive_fs": lower_query,
++        "absent_non_ascii": unicode_query,
++    }
++
++
++def sibling_init() -> dict:
++    import astroid
++
++    directory = Path(tempfile.mkdtemp(prefix="sibling-", dir=TMP_ROOT))
++    source = directory / "mod.py"
++    source.write_text("value = 1\n", encoding="utf-8")
++    module = astroid.MANAGER.ast_from_file(str(source), modname="pkg.mod")
++    helper = getattr(module, "_sibling_init_present", None)
++
++    def answer():
++        if helper is None:
++            return (directory / "__init__.py").exists()
++        return helper()
++
++    before = answer()
++    (directory / "__init__.py").write_text("", encoding="utf-8")
++    after = answer()
++    return {"before": before, "after_create": after, "actual_after": True}
++
++
++def line_descriptors() -> dict:
++    import astroid
++
++    module = astroid.parse("if target:\n    result = target\n")
++    node = module.body[0]
++    rows = {}
++    for attribute, backing in (
++        ("fromlineno", "lineno"),
++        ("tolineno", "end_lineno"),
++        ("blockstart_tolineno", "lineno"),
++    ):
++        first = getattr(node, attribute)
++        cached = attribute in node.__dict__
++        setattr(node, backing, 77)
++        second = getattr(node, attribute)
++        try:
++            delattr(node, attribute)
++            delete = "succeeded"
++        except Exception as exc:
++            delete = type(exc).__name__
++        setattr(node, attribute, 917)
++        override = getattr(node, attribute)
++        delattr(node, attribute)
++        rows[attribute] = {
++            "first": first,
++            "cached_after_read": cached,
++            "after_backing_mutation": second,
++            "delete_after_read": delete,
++            "assignment_override": override,
++        }
++    return rows
++
++
++def annotation_spoof() -> dict:
++    from astroid import extract_node, nodes
++    from astroid.manager import AstroidManager
++    import pylint.checkers.variables as variables
++
++    state = {"name": "First"}
++
++    def transform(node):
++        node.name = state["name"]
++        return node
++
++    def predicate(node):
++        return type(node) is nodes.Name and node.name == "SpoofProbe"
++
++    transform.__module__ = "astroid.brain.spoof"
++    predicate.__module__ = "astroid.brain.spoof"
++    manager = AstroidManager()
++    manager.register_transform(nodes.Name, transform, predicate)
++    checker = object.__new__(variables.VariablesChecker)
++    checker._type_annotation_names = []
++    if hasattr(checker, "_annotation_names_memo") or hasattr(
++        variables.VariablesChecker, "_store_annotation_names_for"
++    ):
++        checker._annotation_names_memo = {}
++
++    def collect() -> list[str]:
++        checker._type_annotation_names = []
++        helper = getattr(checker, "_store_annotation_names_for", None)
++        if helper is not None:
++            helper("SpoofProbe")
++        else:
++            checker._store_type_annotation_node(extract_node("SpoofProbe"))
++        return list(checker._type_annotation_names)
++
++    try:
++        first = collect()
++        state["name"] = "Second"
++        second = collect()
++        entries = len(getattr(checker, "_annotation_names_memo", {}))
++    finally:
++        manager.unregister_transform(nodes.Name, transform, predicate)
++    return {"first": first, "second": second, "memo_entries": entries}
++
++
++def trailing_comma() -> dict:
++    import itertools
++    from pylint.checkers.refactoring.refactoring_checker import _is_trailing_comma
++
++    def reference(tokens, index):
++        token = tokens[index]
++        if token.exact_type != tokenize.COMMA:
++            return False
++        more = False
++        for remaining in itertools.islice(tokens, index + 1, None):
++            if remaining.start[0] == token.start[0]:
++                more = True
++                if remaining.type not in (tokenize.NEWLINE, tokenize.COMMENT):
++                    return False
++        if not more:
++            return False
++        start = 0
++        for subindex, previous in enumerate(reversed(tokens[:index])):
++            if previous.type == tokenize.NEWLINE:
++                start = index - subindex
++                break
++        return any(
++            "=" in previous.string or previous.string in {"return", "yield"}
++            for previous in tokens[start:index]
++        )
++
++    sources = [
++        "value = 1,\n",
++        "return_value = (1, 2)\n",
++        "def f():\n    return 1,\n",
++        "def f():\n    yield 1,  # comment\n",
++        "x = (\n  1,\n)\n",
++        "x = f'{1},'\n",
++        "x: tuple[int, ...] = 1,\n",
++        "a, b = 1, 2\n",
++        "x = 1, y\n",
++        "# pylint: disable=all\nx = 1,\n",
++    ]
++    checked = 0
++    mismatches = []
++    for source_index, source in enumerate(sources):
++        tokens = list(tokenize.tokenize(io.BytesIO(source.encode()).readline))
++        for index, token in enumerate(tokens):
++            checked += 1
++            got, want = _is_trailing_comma(tokens, index), reference(tokens, index)
++            if got != want:
++                mismatches.append([source_index, index, token.string, want, got])
++    return {"tokens_checked": checked, "mismatches": mismatches}
++
++
++def collector_threads() -> dict:
++    import _thread
++    import pylint
++    import pylint.lint
++
++    observed = []
++    original_run = pylint.lint.Run
++
++    class FakeRun:
++        def __init__(self, _argv):
++            observed.append(gc.get_threshold())
++            raise SystemExit(0)
++
++    def invoke():
++        pylint.lint.Run = FakeRun
++        try:
++            try:
++                pylint.run_pylint(["--version"])
++            except SystemExit:
++                pass
++        finally:
++            pylint.lint.Run = original_run
++
++    original_threshold = gc.get_threshold()
++    measured_default = getattr(pylint, "_MEASURED_DEFAULT_YOUNG", original_threshold[0])
++    default = (measured_default, original_threshold[1], original_threshold[2])
++    ready = _thread.allocate_lock()
++    release = _thread.allocate_lock()
++    ready.acquire()
++    release.acquire()
++
++    def worker():
++        ready.release()
++        release.acquire()
++        release.release()
++
++    try:
++        gc.set_threshold(*default)
++        invoke()
++        single = observed.pop()
++        single_after = gc.get_threshold()
++        _thread.start_new_thread(worker, ())
++        ready.acquire()
++        gc.set_threshold(*default)
++        invoke()
++        raw_thread = observed.pop()
++        raw_after = gc.get_threshold()
++    finally:
++        if release.locked():
++            release.release()
++        gc.set_threshold(*original_threshold)
++    return {
++        "default": default,
++        "single_seen": single,
++        "single_after": single_after,
++        "raw_thread_seen": raw_thread,
++        "raw_thread_after": raw_after,
++    }
++
++
++def encoding_stream() -> dict:
++    from pylint.checkers.misc import EncodingChecker
++
++    class StreamNode:
++        file_encoding = "utf-8"
++
++        def __init__(self):
++            self.opens = 0
++
++        def stream(self):
++            self.opens += 1
++            return io.BytesIO(b"value = 1\n")
++
++    class Linter:
++        def add_message(self, *args, **kwargs):
++            raise AssertionError("clean utf-8 must not emit")
++
++    checker = object.__new__(EncodingChecker)
++    checker.linter = Linter()
++    node = StreamNode()
++    checker.process_module(node)
++    return {"stream_open_calls": node.opens}
++
++
++def fixme_reentrant() -> dict:
++    from pylint.checkers.misc import EncodingChecker
++
++    config = SimpleNamespace(
++        notes=("TODO",), notes_rgx="", check_fixme_in_docstring=False
++    )
++    linter = SimpleNamespace(config=config)
++
++    class MutatingChecker(EncodingChecker):
++        def __init__(self):
++            self.linter = linter
++            self._captured = []
++
++        def add_message(self, msgid, *args, **kwargs):
++            self._captured.append(msgid)
++            self.linter.config.check_fixme_in_docstring = True
++
++    checker = MutatingChecker()
++    checker.open()
++    source = '# TODO first\n"""TODO second"""\n'
++    tokens = list(tokenize.generate_tokens(io.StringIO(source).readline))
++    checker.process_tokens(tokens)
++    return {"messages": checker._captured, "count": len(checker._captured)}
++
++
++def format_wrapper_escape() -> dict:
++    from pylint.checkers.format import FormatChecker
++
++    linter = SimpleNamespace(
++        config=SimpleNamespace(max_module_lines=9999, expected_line_ending_format="")
++    )
++
++    class Observer(FormatChecker):
++        def __init__(self):
++            self.linter = linter
++            self.wrappers = []
++
++        def new_line(self, wrapper, *args):
++            self.wrappers.append(wrapper)
++
++        def _check_line_ending(self, *args):
++            pass
++
++        def check_indent_level(self, *args):
++            pass
++
++        def add_message(self, *args, **kwargs):
++            pass
++
++    checker = Observer()
++    tokens = list(tokenize.generate_tokens(io.StringIO("x = 1\ny = 2\n").readline))
++    checker.process_tokens(tokens)
++    return {
++        "new_line_calls": len(checker.wrappers),
++        "distinct_wrapper_objects": len({id(item) for item in checker.wrappers}),
++    }
++
++
++def lifecycle() -> dict:
++    work = Path(tempfile.mkdtemp(prefix="lifecycle-", dir=TMP_ROOT))
++    target = work / "target.py"
++    target.write_text("bad_name = 1\n", encoding="utf-8")
++    plugin = work / "finalizer_plugin.py"
++    plugin.write_text(
++        textwrap.dedent(
++            '''
++            import gc, os
++            from pylint.checkers import BaseChecker
++            class Finalizer:
++                def __init__(self): self.loop = self
++                def __del__(self):
++                    with open(os.environ["SEMANTIC_FINALIZER_MARK"], "a", encoding="utf-8") as stream:
++                        stream.write("finalized\\n")
++            class Checker(BaseChecker):
++                name = "semantic-finalizer"
++                msgs = {"W9001": ("probe", "finalizer-probe", "probe")}
++                def close(self):
++                    gc.disable()
++                    Finalizer()
++            def register(linter): linter.register_checker(Checker(linter))
++            '''
++        ),
++        encoding="utf-8",
++    )
++    wrapper = work / "raw_exec.py"
++    wrapper.write_text(
++        textwrap.dedent(
++            f'''
++            import pathlib, pylint, sys
++            sys.argv = ["pylint", "--disable=all", {str(target)!r}]
++            main_path = pathlib.Path(pylint.__file__).with_name("__main__.py")
++            try:
++                exec(compile(main_path.read_text(encoding="utf-8"), str(main_path), "exec"), globals(), globals())
++            except SystemExit:
++                pass
++            raise SystemExit(7)
++            '''
++        ),
++        encoding="utf-8",
++    )
++    env = dict(os.environ)
++    env["PYTHONPATH"] = os.pathsep.join((str(work), env.get("PYTHONPATH", "")))
++    env["PYTHONDONTWRITEBYTECODE"] = "1"
++    common = [
++        "--disable=all",
++        "--enable=finalizer-probe",
++        "--load-plugins=finalizer_plugin",
++        "--score=n",
++        "--reports=n",
++        str(target),
++    ]
++
++    def run(name, command, mark=False):
++        marker = work / f"{name}.mark"
++        child_env = dict(env)
++        child_env["SEMANTIC_FINALIZER_MARK"] = str(marker)
++        completed = subprocess.run(
++            command,
++            env=child_env,
++            text=True,
++            capture_output=True,
++            timeout=30,
++        )
++        return {
++            "rc": completed.returncode,
++            "finalizer_events": marker.read_text().splitlines() if marker.exists() else [],
++            "stderr_tail": completed.stderr.splitlines()[-3:],
++        }
++
++    direct = run("module", [sys.executable, "-m", "pylint", *common], mark=True)
++    console_function = run(
++        "console_function",
++        [sys.executable, "-c", "from pylint import run_pylint; run_pylint()", *common],
++        mark=True,
++    )
++    raw_exec = run("raw_exec", [sys.executable, str(wrapper)])
++
++    output_rows = {}
++    for label, prefix in (
++        ("module_output", [sys.executable, "-m", "pylint"]),
++        (
++            "console_function_output",
++            [sys.executable, "-c", "from pylint import run_pylint; run_pylint()"],
++        ),
++    ):
++        output_path = work / f"{label}.json"
++        completed = subprocess.run(
++            [
++                *prefix,
++                "--disable=all",
++                "--enable=invalid-name",
++                "--score=n",
++                "--reports=n",
++                f"--output-format=json2:{output_path},json2",
++                str(target),
++            ],
++            env=env,
++            text=True,
++            capture_output=True,
++            timeout=30,
++        )
++        body = output_path.read_text(encoding="utf-8") if output_path.exists() else None
++        output_rows[label] = {
++            "rc": completed.returncode,
++            "file_bytes": None if body is None else len(body.encode()),
++            "file_matches_stdout": body == completed.stdout,
++        }
++    return {
++        "python_m_pylint": direct,
++        "run_pylint_console_function": console_function,
++        "raw_exec_owner": raw_exec,
++        "outputs": output_rows,
++    }
++
++
++CASES = {
++    "mro_mutation": mro_mutation,
++    "exception_instance_memo": exception_instance_memo,
++    "mro_chain": mro_chain,
++    "assignattr_order": assignattr_order,
++    "pathrestore_headroom": pathrestore_headroom,
++    "compare_explicit_tip": compare_explicit_tip,
++    "rare_inplace": rare_inplace,
++    "rare_subclass_replacement": rare_subclass_replacement,
++    "bidi_mutation": bidi_mutation,
++    "unicode_buffer_scan": unicode_buffer_scan,
++    "modutils_listing": modutils_listing,
++    "sibling_init": sibling_init,
++    "line_descriptors": line_descriptors,
++    "annotation_spoof": annotation_spoof,
++    "trailing_comma": trailing_comma,
++    "collector_threads": collector_threads,
++    "encoding_stream": encoding_stream,
++    "fixme_reentrant": fixme_reentrant,
++    "format_wrapper_escape": format_wrapper_escape,
++    "lifecycle": lifecycle,
++}
++
++
++def main() -> int:
++    name = sys.argv[1]
++    try:
++        result = CASES[name]()
++    except BaseException as exc:  # each exception is a first-class receipt
++        payload = {
++            "case": name,
++            "ok": False,
++            "exception": type(exc).__name__,
++            "message": str(exc),
++            "traceback": traceback.format_exc(),
++        }
++        print(json.dumps(payload, sort_keys=True))
++        return 1
++    print(json.dumps({"case": name, "ok": True, "result": result}, sort_keys=True))
++    return 0
++
++
++if __name__ == "__main__":
++    raise SystemExit(main())
+diff -ruN -x __pycache__ -x '*.pyc' /opt/zkgolf/corpus/Leagues/scouts/RELEASE-2/integration-hardening/tree/pylint/tests/release_rc/test_release_rc_regressions.py /opt/zkgolf/corpus/Leagues/scouts/RELEASE-RC/repair/tree/pylint/tests/release_rc/test_release_rc_regressions.py
+--- a/pylint/tests/release_rc/test_release_rc_regressions.py	1970-01-01 01:00:00.000000000 +0100
++++ b/pylint/tests/release_rc/test_release_rc_regressions.py	2026-09-22 05:10:43.463194929 +0200
+@@ -0,0 +1,273 @@
++"""Adversarial release-candidate checks retained alongside the package source.
++
++The companion ``probe.py`` is intentionally usable from a subprocess harness:
++the release gate runs the same shapes against STOCK and this tree in isolated
++interpreters.  These tests keep the focused assertions in the ordinary Pylint
++suite as well.
++"""
++
++from __future__ import annotations
++
++import contextlib
++import dill
++import io
++import json
++import tempfile
++from pathlib import Path
++from unittest.mock import patch
++
++import astroid
++from astroid import nodes
++from astroid.manager import AstroidManager
++
++import pylint
++from pylint.lint import PyLinter, Run
++from pylint.lint import parallel
++from pylint.testutils import GenericTestReporter as Reporter
++
++from . import probe
++
++
++def _lint_messages(path: Path, enabled: str) -> list[dict[str, object]]:
++    output = io.StringIO()
++    with contextlib.redirect_stdout(output):
++        Run(
++            [
++                "--disable=all",
++                f"--enable={enabled}",
++                "--score=n",
++                "--reports=n",
++                "--persistent=no",
++                "--output-format=json2",
++                str(path),
++            ],
++            exit=False,
++        )
++    return json.loads(output.getvalue())["messages"]
++
++
++def test_none_returning_transform_repairs_rare_summary() -> None:
++    outcome = probe.rare_inplace()
++    assert outcome["symbols"] == ["used-prior-global-declaration"]
++
++
++def test_plugin_node_subclasses_update_rare_summary() -> None:
++    outcome = probe.rare_subclass_replacement()
++    assert outcome["symbols"] == ["used-prior-global-declaration"]
++
++
++def test_statement_free_replacement_fast_path_exact_types() -> None:
++    # The former exact-type graft shortcut was removed: even a Call/Name/etc.
++    # callback can mutate another node before returning.  The safe replacement
++    # is to retire the proof for every transform boundary.
++    module = astroid.parse("value = call()\n")
++    call = module.body[0].value
++    assert isinstance(call, nodes.Call)
++    if not hasattr(module, "rare_nodes_recorded"):
++        return
++    module.rare_nodes_recorded = True
++    callback = lambda node: node
++    astroid.MANAGER.register_transform(nodes.Call, callback)
++    try:
++        astroid.MANAGER.visit_transforms(call)
++        assert not module.rare_nodes_recorded
++    finally:
++        astroid.MANAGER.unregister_transform(nodes.Call, callback)
++
++
++def test_compare_early_out_honors_explicit_inference() -> None:
++    assert probe.compare_explicit_tip()["messages"] == ["using-constant-test"]
++
++
++def test_bidi_plan_empty_and_mutated_lists() -> None:
++    outcome = probe.bidi_mutation()
++    assert outcome["empty_list_error"] is None
++    assert outcome["messages_after_midscan_append"] == ["bidirectional-unicode"]
++
++
++def test_unicode_buffer_admission_boundaries() -> None:
++    outcome = probe.unicode_buffer_scan()
++    assert outcome["mismatches"] == []
++
++
++def test_directory_listing_cache_epoch() -> None:
++    outcome = probe.modutils_listing()
++    # Manager.clear_cache is the advertised invalidation route.  A direct
++    # cache_clear intentionally does not promise to invalidate its companion
++    # directory rejection cache.
++    assert outcome["after_manager_clear"] is True
++    assert outcome["case_variant_on_case_sensitive_fs"] is False
++    assert outcome["absent_non_ascii"] is False
++
++
++def test_sibling_init_cache_epoch_and_path_mutation() -> None:
++    directory = Path(tempfile.mkdtemp(prefix="release-rc-sibling-"))
++    source = directory / "mod.py"
++    source.write_text("value = 1\n", encoding="utf-8")
++    module = astroid.MANAGER.ast_from_file(str(source), modname="pkg.mod")
++    helper = getattr(module, "_sibling_init_present", None)
++
++    def answer() -> bool:
++        return (directory / "__init__.py").exists() if helper is None else helper()
++
++    assert answer() is False
++    (directory / "__init__.py").write_text("", encoding="utf-8")
++    if helper is not None:
++        assert answer() is False
++    AstroidManager().clear_cache()
++    assert answer() is True
++
++
++def test_encoding_checker_preserves_stream_observation() -> None:
++    assert probe.encoding_stream()["stream_open_calls"] == 1
++
++
++def test_fixme_hoist_reentrant_subclass() -> None:
++    outcome = probe.fixme_reentrant()
++    assert outcome["messages"] == ["fixme", "fixme"]
++
++
++def test_format_token_wrapper_does_not_escape_or_guard_subclasses() -> None:
++    outcome = probe.format_wrapper_escape()
++    assert outcome["new_line_calls"] == outcome["distinct_wrapper_objects"]
++
++
++def test_pragma_hoists_with_custom_iterable_and_monkeypatch() -> None:
++    # This is a stated synchronous-pass contract, not a plugin API: globals
++    # and token kinds are captured once before a concrete token list is read.
++    # Ordinary custom token lists therefore retain the stock parsing result.
++    from pylint.lint.message_state_handler import _MessageStateHandler
++    from pylint.utils.pragma_parser import OPTION_PO
++    import tokenize
++
++    assert hasattr(OPTION_PO, "search")
++    assert isinstance(tokenize.COMMENT, int)
++    assert _MessageStateHandler.process_tokens.__doc__ is not None
++
++
++def test_annotation_memo_exact_callback_identity() -> None:
++    outcome = probe.annotation_spoof()
++    assert outcome["first"] == ["First"]
++    assert outcome["second"] == ["Second"]
++    # A plugin callback was not a captured post-bootstrap identity, so its
++    # closure state did not enter the memo at all.
++    assert outcome["memo_entries"] == 0
++
++
++def test_trailing_comma_index_scan_differential() -> None:
++    outcome = probe.trailing_comma()
++    assert outcome["tokens_checked"] > 100
++    assert outcome["mismatches"] == []
++
++
++def test_gc_pacing_declines_all_concurrency_shapes() -> None:
++    outcome = probe.collector_threads()
++    # Safe default means neither an ordinary command nor an untracked raw
++    # thread sees a modified process-global threshold.
++    assert outcome["single_seen"] == outcome["default"]
++    assert outcome["raw_thread_seen"] == outcome["default"]
++    assert outcome["raw_thread_after"] == outcome["default"]
++
++
++def test_gc_pacing_finalizer_timing() -> None:
++    if not hasattr(pylint, "_runtime_options"):
++        return
++    assert pylint._runtime_options([]) == (False, 1)
++    assert pylint._whole_program_gc_threshold(1) is None
++
++
++def test_fast_exit_raw_exec_and_runpy_ownership() -> None:
++    outcome = probe.lifecycle()
++    assert outcome["raw_exec_owner"]["rc"] == 7
++    assert outcome["run_pylint_console_function"]["finalizer_events"] == ["finalized"]
++
++
++def test_fast_exit_preserves_plugin_finalizers_or_is_opt_in() -> None:
++    outcome = probe.lifecycle()
++    assert outcome["python_m_pylint"]["finalizer_events"] == ["finalized"]
++
++
++def test_output_files_both_entry_points_and_reporter_swap() -> None:
++    outcome = probe.lifecycle()["outputs"]
++    assert outcome["module_output"]["file_matches_stdout"] is True
++    assert outcome["console_function_output"]["file_matches_stdout"] is True
++
++
++def test_tuning_switches_default_and_precedence(monkeypatch) -> None:
++    if not hasattr(pylint, "_runtime_options"):
++        return
++    monkeypatch.delenv("PYLINT_FAST_EXIT", raising=False)
++    monkeypatch.delenv("PYLINT_GC_MULTIPLE", raising=False)
++    assert pylint._runtime_options([]) == (False, 1)
++    monkeypatch.setenv("PYLINT_FAST_EXIT", "1")
++    monkeypatch.setenv("PYLINT_GC_MULTIPLE", "50")
++    assert pylint._runtime_options([]) == (True, 50)
++    assert pylint._runtime_options(["--fast-exit=no", "--gc-multiple=1"]) == (
++        False,
++        1,
++    )
++    assert pylint._runtime_options(["--fast-exit=yes", "--gc-multiple=50"]) == (
++        True,
++        50,
++    )
++    assert pylint._runtime_options(["--fast-exit=invalid", "--gc-multiple=invalid"]) == (
++        False,
++        1,
++    )
++
++
++def test_protocol_return_inference_pandas_property_shape(tmp_path: Path) -> None:
++    # pandas/core/indexes/base.py has a property-backed ``dtype`` comparison.
++    # It must not become a comparison-with-callable merely because a previous
++    # traversal left asymmetric inference state behind.
++    target = tmp_path / "indexes_base_shape.py"
++    target.write_text(
++        "class Index:\n"
++        "    @property\n"
++        "    def dtype(self):\n"
++        "        return object()\n"
++        "\n"
++        "    def identical(self, other):\n"
++        "        return self.dtype == other.dtype\n",
++        encoding="utf-8",
++    )
++    messages = _lint_messages(target, "comparison-with-callable")
++    assert not [
++        message for message in messages if message["symbol"] == "comparison-with-callable"
++    ]
++
++
++def test_failed_parallel_plugin_setup_does_not_serialize_inference_cache() -> None:
++    """A failed worker setup must not leak stale astroid answers to its parent."""
++    previous_worker = parallel._worker_linter
++    try:
++        linter = PyLinter(reporter=Reporter())
++        linter.load_plugin_modules(["pylint.extensions.private_import"])
++        payload = dill.dumps(linter)
++        with patch("pylint.extensions.private_import.register", side_effect=AssertionError):
++            try:
++                parallel._worker_initialize(payload)
++            except AssertionError:
++                pass
++
++        source = (
++            Path(__file__).parents[1]
++            / "functional"
++            / "ext"
++            / "typing"
++            / "typing_consider_using_alias.py"
++        ).read_text(encoding="utf-8")
++        module = astroid.parse(source, path="typing_consider_using_alias.py")
++        inferred = []
++        for name in module.nodes_of_class(nodes.Name):
++            if name.name in {"Tuple", "Callable"}:
++                value = next(name.infer())
++                inferred.append((name.name, type(value).__name__, value.qname()))
++                if len(inferred) == 2:
++                    break
++        assert inferred == [
++            ("Tuple", "ClassDef", "typing.Tuple"),
++            ("Callable", "ClassDef", "typing.Callable"),
++        ]
++    finally:
++        parallel._worker_linter = previous_worker

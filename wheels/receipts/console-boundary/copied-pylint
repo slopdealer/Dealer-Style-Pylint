@@ -1,0 +1,6 @@
+#!/opt/zkgolf/corpus/Leagues/scouts/RELEASE-GATES/wheels-final2/venvs/3.14/bin/python
+import sys
+from pylint._console import _run_pylint_console
+if __name__ == '__main__':
+    sys.argv[0] = sys.argv[0].removesuffix('.exe')
+    sys.exit(_run_pylint_console())

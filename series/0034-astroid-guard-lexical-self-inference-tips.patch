@@ -1,0 +1,54 @@
+Subject: [PATCH 34/58] astroid: decline lexical self ownership when inference tips are present
+
+Mechanism: Add explicit-inference guards to the lexical self-owner fast path that bypasses receiver inference.
+
+Necessary condition: a registered inference tip can replace the inferred receiver owner, so absence of an explicit tip is necessary before lexical ownership can stand in for inference.
+
+Measured effect: The guard lost zero admissions of 1,808/1,094/2,599 on werkzeug/click/web and costs about 0.0004% by counted slot loads; its main value is repairing the contract boundary.
+
+Assumptions and limits: the zero-admission cost is corpus-specific; any tipped receiver takes the stock inference path.
+
+Contract: this patch claims only the necessary condition and assumptions
+above. Its measured effect is not additive unless the cited evidence says so.
+
+Evidence: /opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/T4/S023/M002/candidate-team/FACTORING-M002.md
+
+---
+diff -ruN --strip-trailing-cr a/astroid/astroid/builder.py b/astroid/astroid/builder.py
+--- a/astroid/astroid/builder.py
++++ b/astroid/astroid/builder.py
+@@ -96,6 +96,16 @@
+     stmt = stmts[0]
+     if not isinstance(stmt, nodes.AssignName):
+         return None
++    # A registered inference tip on the parameter replaces what inferring the
++    # receiver would produce, so the lexical answer is no longer the answer the
++    # general route would give.  ``_explicit_inference`` is the documented
++    # extension point (``node_ng.py``); a structural skip of inference must
++    # test it.  Measured cost on this corpus: 0 admissions lost of 1,808
++    # (werkzeug), 1,094 (click) and 2,599 (web) -- jobs
++    # 1f166d7315ec4690ad3c7579c2fab1b7, 1e4269d4d0dd4dfa84a45a794d5c96e2 and
++    # 852c5ed5184241f1b4c0d9bb9317c0df.
++    if stmt._explicit_inference is not None:
++        return None
+     index = stmt.parent
+     if not isinstance(index, nodes.Arguments):
+         return None
+@@ -351,7 +361,16 @@
+         """
+         from astroid import objects  # pylint: disable=import-outside-toplevel
+ 
+-        if type(node.expr) is nodes.Name and node.expr.name == "self":
++        if (
++            type(node.expr) is nodes.Name
++            and node.expr.name == "self"
++            # The fast path below skips ``node.expr.infer()`` outright, and a
++            # tip registered on this receiver is exactly the thing that call
++            # would have consulted.  Two brains register tips on ``nodes.Name``
++            # (``brain_type``, ``brain_numpy_core_multiarray``) and
++            # ``brain_typing`` assigns ``_explicit_inference`` directly.
++            and node.expr._explicit_inference is None
++        ):
+             # Narrow lexical fast path.  When the receiver is a ``self`` whose
+             # unambiguous lexical binding is a parameter of a method of an
+             # already-built class, the owning class is known without inferring

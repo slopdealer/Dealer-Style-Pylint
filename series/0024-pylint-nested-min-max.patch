@@ -1,0 +1,45 @@
+Subject: [PATCH 24/58] pylint: require a positional Call before checking nested min or max
+
+Mechanism: Check for any positional Call argument before resolving the outer callee.
+
+Necessary condition: get_redundant_calls can return only positional Call arguments; with
+none present its result is necessarily empty.
+
+Measured effect: Retained BASE hunk, not a proven gain. S016 census found zero avoided
+safe_infer misses in all seven phases; web 3,437/3,437, rich 3,882/3,882,
+startup 3/3 were cache hits. Guard cost 346-481 ns exceeded 250-274 ns hits.
+The removal screen was +0.1966% (4/6), not a confirmed isolated result.
+
+Assumptions and limits: ordinary traversal and pure unused inference; existing isinstance
+admission is retained. Keep this uncertain/negative evidence visible upstream.
+
+Contract: this patch claims only the necessary condition and assumptions
+above. Its measured effect is not additive unless the cited evidence says so.
+
+Evidence: /opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/knowledge/S016.md
+
+---
+diff -ruN --strip-trailing-cr a/pylint/pylint/checkers/nested_min_max.py b/pylint/pylint/checkers/nested_min_max.py
+--- a/pylint/pylint/checkers/nested_min_max.py
++++ b/pylint/pylint/checkers/nested_min_max.py
+@@ -82,6 +82,20 @@
+ 
+     @only_required_for_messages("nested-min-max")
+     def visit_call(self, node: nodes.Call) -> None:
++        # ``get_redundant_calls`` can only ever return elements of ``node.args``
++        # that are themselves ``Call`` nodes, so when no positional argument is a
++        # call its result is empty and ``maybe_get_inferred_min_max_call`` would
++        # be discarded at the ``not redundant_calls`` guard below.  Test that
++        # cheap structural predicate first: it is pure, adds no frame and no
++        # allocation, and it holds for the large majority of calls, which
++        # therefore skip the unconditional ``safe_infer(node.func)`` entirely.
++        for arg in node.args:
++            if isinstance(arg, nodes.Call):
++                break
++        else:
++            return
++
++        # Responsible for: resolving ``node.func`` to ``builtins.min``/``max``.
+         inferred = self.maybe_get_inferred_min_max_call(node)
+         if inferred is None:
+             return

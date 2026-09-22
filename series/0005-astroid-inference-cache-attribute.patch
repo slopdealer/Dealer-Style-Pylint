@@ -1,0 +1,50 @@
+Subject: [PATCH 05/58] astroid: expose the shared inference cache without a getter call
+
+Mechanism: Expose the global inference mapping as an InferenceContext class attribute.
+
+Necessary condition: the native global mapping is cleared in place, never rebound; slots
+prevent assigning an inferred field on exact native context instances.
+
+Measured effect: Inherited BASE component, carried in S021. No isolated timing is
+established by the supplied state or season ledger.
+
+Assumptions and limits: no rebinding of the private global mapping; subclass assignment and
+property introspection are not equivalent to a getter-only data descriptor.
+
+Contract: this patch claims only the necessary condition and assumptions
+above. Its measured effect is not additive unless the cited evidence says so.
+
+Evidence: /opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/knowledge/S021.md
+
+---
+diff -ruN --strip-trailing-cr a/astroid/astroid/context.py b/astroid/astroid/context.py
+--- a/astroid/astroid/context.py
++++ b/astroid/astroid/context.py
+@@ -94,15 +94,19 @@
+     def nodes_inferred(self, value: int) -> None:
+         self._nodes_inferred[0] = value
+ 
+-    @property
+-    def inferred(self) -> _InferenceCache:
+-        """
+-        Inferred node contexts to their mapped results.
++    # ``inferred`` is a read-only view of the process-global ``_INFERENCE_CACHE``,
++    # which ``_invalidate_cache`` only ever clears in place and never rebinds.
++    # Exposing it through a getter-only ``@property`` made every read and every
++    # store on the hottest inference path pay a Python-level descriptor call.
++    # A class attribute is a plain attribute load with the same read semantics;
++    # ``__slots__`` does not allocate ``inferred``, so an instance assignment
++    # still raises AttributeError and the store remains read-only as before.
++    inferred: _InferenceCache = _INFERENCE_CACHE
++    """Inferred node contexts to their mapped results.
+ 
+-        Currently the key is ``(node, lookupname, callcontext, boundnode)``
+-        and the value is tuple of the inferred results
+-        """
+-        return _INFERENCE_CACHE
++    Currently the key is ``(node, lookupname, callcontext, boundnode)``
++    and the value is tuple of the inferred results
++    """
+ 
+     def push(self, node: nodes.NodeNG) -> bool:
+         """Push node into inference path.

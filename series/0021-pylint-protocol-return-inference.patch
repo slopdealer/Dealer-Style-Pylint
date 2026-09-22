@@ -1,0 +1,50 @@
+Subject: [PATCH 21/58] pylint: infer method returns only when a protocol check consumes them
+
+Mechanism: Hoist protocol-map membership and non-ellipsis body tests before return
+inference, keeping the signature-check path unchanged.
+
+Necessary condition: only a named enabled protocol check with a non-ellipsis body consumes
+the inferred return value in the original conjunction.
+
+Measured effect: S015 confirmed +1.2403% (41/42), RSS saved 1.3487%, versus its incumbent.
+Role counters: 560 to 35 inference-site calls; NodeNG.infer 153,897 to 146,332.
+The counter phase is not identified in the digest.
+
+Assumptions and limits: the hoisted checks and skipped unused inference have no required
+side effects. BASE has no extra explicit-inference admission here; custom
+callback/exception equivalence is not asserted.
+
+Contract: this patch claims only the necessary condition and assumptions
+above. Its measured effect is not additive unless the cited evidence says so.
+
+Evidence: /opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/knowledge/S015.md
+
+---
+diff -ruN --strip-trailing-cr a/pylint/pylint/checkers/classes/special_methods_checker.py b/pylint/pylint/checkers/classes/special_methods_checker.py
+--- a/pylint/pylint/checkers/classes/special_methods_checker.py
++++ b/pylint/pylint/checkers/classes/special_methods_checker.py
+@@ -180,14 +180,16 @@
+         if not node.is_method():
+             return
+ 
+-        inferred = _safe_infer_call_result(node, node)
+-        # Only want to check types that we are able to infer
+-        if (
+-            inferred
+-            and node.name in self._protocol_map
+-            and not is_function_body_ellipsis(node)
+-        ):
+-            self._protocol_map[node.name](node, inferred)
++        # The inferred return value is consumed only by the protocol checks
++        # below, i.e. by the handful of methods named in ``_protocol_map``
++        # whose body is not a bare ``...``. Test those cheap, pure
++        # preconditions first so that ordinary methods do not pay for an
++        # inference whose result nobody reads.
++        if node.name in self._protocol_map and not is_function_body_ellipsis(node):
++            inferred = _safe_infer_call_result(node, node)
++            # Only want to check types that we are able to infer
++            if inferred:
++                self._protocol_map[node.name](node, inferred)
+ 
+         if node.name in PYMETHODS:
+             self._check_unexpected_method_signature(node)

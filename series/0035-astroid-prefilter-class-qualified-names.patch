@@ -1,0 +1,96 @@
+Subject: [PATCH 35/58] astroid: test ClassDef names before constructing qualified names
+
+Mechanism: Use exact tail/full-name sets as necessary conditions before five ClassDef qname comparisons for builtins.object and typing.Generic.
+
+Necessary condition: qname is either name or a dotted prefix ending in name, so equality to a fixed qualified name requires name to equal its tail or the entire qualified string.
+
+Measured effect: A same-tree toggle read +0.1083%/+0.1402% on web (11/20, interval crossing zero) while avoiding 95,130 qname calls per web phase; this remains rider-scale evidence.
+
+Assumptions and limits: only ClassDef receivers are admitted; Module and other receiver semantics are unchanged.
+
+Contract: this patch claims only the necessary condition and assumptions
+above. Its measured effect is not additive unless the cited evidence says so.
+
+Evidence: /opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/T4/S023/M002/candidate-team/FACTORING-M002.md
+Evidence: /opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/T4/S023/M003/candidate-team/FACTORING-TABLE.md
+
+---
+diff -ruN --strip-trailing-cr a/astroid/astroid/nodes/scoped_nodes/scoped_nodes.py b/astroid/astroid/nodes/scoped_nodes/scoped_nodes.py
+--- a/astroid/astroid/nodes/scoped_nodes/scoped_nodes.py
++++ b/astroid/astroid/nodes/scoped_nodes/scoped_nodes.py
+@@ -78,6 +78,21 @@
+     {"classmethod", "staticmethod", "builtins.classmethod", "builtins.staticmethod"}
+ )
+ 
++# ``qname()`` (``nodes/scoped_nodes/mixin.py``) returns ``self.name`` when the
++# node has no parent frame, and ``<parent frame qname>.<self.name>`` otherwise.
++# Both branches end in ``name``, so ``qname() == "<prefix>.<tail>"`` can hold
++# only when ``name`` is ``<tail>`` (the ordinary framed case) or the whole
++# dotted string (the parentless case).  Membership in the sets below is
++# therefore an exact *necessary* condition for the qualified-name comparison at
++# the call site: it never changes the answer, it only declines to build the
++# qualified string once the answer is already settled.  Both branches are
++# covered deliberately -- testing ``name == <tail>`` alone would be a guess
++# about parentage, and a Module receiver (whose ``name`` is the whole dotted
++# path) is exactly where that guess fails.  Used only where the receiver is a
++# ``ClassDef``; this is not a general rewrite of ``qname()`` comparisons.
++_OBJECT_QNAME_NAMES = frozenset(("object", "builtins.object"))
++_GENERIC_QNAME_NAMES = frozenset(("Generic", "typing.Generic"))
++
+ 
+ def _c3_merge(sequences, cls, context):
+     """Merges MROs in *sequences* to a single MRO using the C3 algorithm.
+@@ -133,7 +148,7 @@
+     inferred_bases = sequences[-1]
+     # Check if Generic is part of inferred_bases
+     for i, base in enumerate(inferred_bases):
+-        if base.qname() == "typing.Generic":
++        if base.name in _GENERIC_QNAME_NAMES and base.qname() == "typing.Generic":
+             position_in_inferred_bases = i
+             break
+     else:
+@@ -143,7 +158,10 @@
+     for i, seq in enumerate(bases_mro):
+         if i == position_in_inferred_bases:
+             continue
+-        if any(base.qname() == "typing.Generic" for base in seq):
++        if any(
++            base.name in _GENERIC_QNAME_NAMES and base.qname() == "typing.Generic"
++            for base in seq
++        ):
+             break
+     else:
+         return
+@@ -2216,7 +2234,10 @@
+         yielded = {self}
+         if context is None:
+             context = InferenceContext()
+-        if not self.bases and self.qname() != "builtins.object":
++        if not self.bases and (
++            self.name not in _OBJECT_QNAME_NAMES
++            or self.qname() != "builtins.object"
++        ):
+             # This should always be a ClassDef (which we don't assert for)
+             yield builtin_lookup("object")[1][0]  # type: ignore[misc]
+             return
+@@ -2916,7 +2937,10 @@
+ 
+         if context is None:
+             context = InferenceContext()
+-        if not self.bases and self.qname() != "builtins.object":
++        if not self.bases and (
++            self.name not in _OBJECT_QNAME_NAMES
++            or self.qname() != "builtins.object"
++        ):
+             yield builtin_lookup("object")[1][0]
+             return
+ 
+@@ -2970,7 +2994,7 @@
+         *,
+         base_chain: frozenset[ClassDef] = frozenset(),
+     ):
+-        if self.qname() == "builtins.object":
++        if self.name in _OBJECT_QNAME_NAMES and self.qname() == "builtins.object":
+             return [self]
+ 
+         inferred_bases = list(

@@ -1,0 +1,57 @@
+{
+ "comparisons": {
+  "candidate_vs_incumbent": {
+   "time_saved_pct": -6.352053142473535,
+   "runtime_wins": 0,
+   "rounds": 42,
+   "rss_saved_pct": -14.184989657267433
+  },
+  "candidate_vs_stock": {
+   "time_saved_pct": 43.54141862200245,
+   "runtime_wins": 42,
+   "rounds": 42,
+   "rss_saved_pct": 7.090953904788827
+  }
+ },
+ "eligibility": {
+  "eligible": false,
+  "policy": {
+   "maximum_peak_rss_vs_stock_pct": 2.0,
+   "minimum_median_runtime_gain_pct": 0.1,
+   "must_beat_fresh_stock_runtime": true,
+   "reference_rounds": 12,
+   "rounds": 42,
+   "rss_noise_band_pct": 0.3,
+   "runtime_wins": 29,
+   "speed_to_incumbent_rss_growth_ratio": 2.0
+  },
+  "why": [
+   "Candidate won 0/42 runtime pairs; at least 29 are required",
+   "Median paired runtime gain -6.3521% is below 0.1%",
+   "RSS grew 14.1850% versus incumbent, 13.8850% beyond the 0.3% instrument band, requiring 27.7700% speed gain (2:1)"
+  ]
+ },
+ "correctness": {
+  "all_arms_matched_parent_stock_oracle": true,
+  "verified_units": 890,
+  "total_units": 890,
+  "candidate_compatibility_tests_passed": true
+ },
+ "arms": {
+  "candidate": {
+   "median_s": 25.086,
+   "median_rss_mb": 243.0
+  },
+  "incumbent": {
+   "median_s": 23.583,
+   "median_rss_mb": 212.8
+  },
+  "stock": {
+   "median_s": 44.414,
+   "median_rss_mb": 261.5
+  }
+ },
+ "started": "2026-09-22T11:51:20.948567+00:00",
+ "completed": "2026-09-22T12:59:05.848389+00:00",
+ "job": "8e566d6624cd4c6fb2313d2ee30e1b82"
+}

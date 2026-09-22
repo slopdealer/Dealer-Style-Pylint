@@ -1,0 +1,48 @@
+Subject: [PATCH 18/58] astroid: construct the initial metaclass seen set with its first item
+
+Mechanism: Use {self} for the initial native seen set, retaining custom set factories.
+
+Necessary condition: seen must be absent and the live set factory must be the exact native
+set; otherwise preserve set construction and add().
+
+Measured effect: S022 M004 composite versus S021: +0.9719%, 6/6 paired wins,
+90% interval [+0.855, +1.020]. This component has no isolated
+official estimate; the grouped result must not be added to other gains.
+
+Assumptions and limits: native set hashing/insertion; an existing seen set still receives
+the original add and custom factories retain their sequence.
+
+Contract: this patch claims only the necessary condition and assumptions
+above. Its measured effect is not additive unless the cited evidence says so.
+
+Evidence: /opt/zkgolf/corpus/Leagues/scouts/S022-END/ASTRA-FINDINGS.md
+
+---
+diff -ruN --strip-trailing-cr a/astroid/astroid/nodes/scoped_nodes/scoped_nodes.py b/astroid/astroid/nodes/scoped_nodes/scoped_nodes.py
+--- a/astroid/astroid/nodes/scoped_nodes/scoped_nodes.py
++++ b/astroid/astroid/nodes/scoped_nodes/scoped_nodes.py
+@@ -66,6 +66,8 @@
+     from astroid.nodes._base_nodes import LookupMixIn
+ 
+ 
++# Preserve customized set factories in metaclass searches.
++_builtin_set = {None}.__class__
+ _restore_type = ().__class__.__class__
+ 
+ 
+@@ -2702,8 +2704,13 @@
+         self, seen: set[ClassDef] | None = None, context: InferenceContext | None = None
+     ) -> SuccessfulInferenceResult | None:
+         if seen is None:
+-            seen = set()
+-        seen.add(self)
++            if set is _builtin_set:
++                seen = {self}
++            else:
++                seen = set()
++                seen.add(self)
++        else:
++            seen.add(self)
+ 
+         klass = self.declared_metaclass(context=context)
+         if klass is None:

@@ -1,0 +1,60 @@
+Subject: [PATCH 28/58] astroid: inline native path-restore construction
+
+Mechanism: Inline the two transient helper calls used to create and enter the exact native _PathRestore while leaving its exception-owning __exit__ unchanged.
+
+Necessary condition: the exact native context and restore implementation perform the same stores and set snapshot; custom context/restore paths retain their existing fallback.
+
+Measured effect: S023 measured a 0.050 ms startup cost rather than a speed gain. The retained reason is correctness: the W148 witness recovered exactly two recursion frames and repaired the S022 headroom regression. This is a repair with no performance claim.
+
+Assumptions and limits: exact native InferenceContext/_PathRestore only; recursion equivalence is witnessed on the pinned runtime, not asserted for every Python version.
+
+Contract: this patch claims only the necessary condition and assumptions
+above. Its measured effect is not additive unless the cited evidence says so.
+
+Evidence: /opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/T4/S023/M001/candidate-team/FACTORING.md
+
+---
+diff -ruN --strip-trailing-cr a/astroid/astroid/context.py b/astroid/astroid/context.py
+--- a/astroid/astroid/context.py
++++ b/astroid/astroid/context.py
+@@ -197,10 +197,17 @@
+     __slots__ = ("context", "path")
+ 
+     def __init__(self, context):
+-        _prepare_path_restore(self, context)
++        # Inlined from _prepare_path_restore: the helper frame is transient but
++        # it is live at the deepest point of the ancestors recursion, so it is
++        # charged against the recursion limit exactly when headroom is scarce.
++        # A caller may depend on a supported operation succeeding; none may
++        # depend on one failing, so widening the domain is the licensed
++        # direction. Measured: +2 frames of construction headroom (W148).
++        self.context = context
+ 
+     def __enter__(self):
+-        self.path = _snapshot_path(self.context)
++        # Inlined from _snapshot_path, for the same reason.
++        self.path = set(self.context.path)
+ 
+     def __exit__(self, exc_type, exc, traceback):
+         # Release at this depth, including when the resume helper cannot enter.
+diff -ruN --strip-trailing-cr a/astroid/astroid/nodes/scoped_nodes/scoped_nodes.py b/astroid/astroid/nodes/scoped_nodes/scoped_nodes.py
+--- a/astroid/astroid/nodes/scoped_nodes/scoped_nodes.py
++++ b/astroid/astroid/nodes/scoped_nodes/scoped_nodes.py
+@@ -23,7 +23,7 @@
+ from astroid.context import (
+     CallContext,
+     InferenceContext,
+-    _make_path_restore,
++    _PathRestore,
+     _restore_context_type,
+     _restore_path_native,
+     bind_context_to_node,
+@@ -2213,7 +2213,7 @@
+                     and restore.__func__ is _restore_path_native
+                     and restore.__self__ is context
+                 ):
+-                    manager = _make_path_restore(context)
++                    manager = _PathRestore(context)
+                 else:
+                     manager = restore()
+             finally:

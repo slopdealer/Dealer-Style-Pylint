@@ -1,0 +1,190 @@
+Subject: [PATCH 57/58] pylint: skip interpreter finalization for an owned module command
+
+Mechanism: For the real python -m pylint namespace only, capture SystemExit and use a guarded atexit os._exit after reporters and later callbacks have run; decline for pre-existing atexit owners, live threads and runpy/embedder namespaces.
+
+Necessary condition: after the last report of a process-owned command, interpreter finalization only frees the Astroid graph before the OS reclaims it; every known external observer must be absent or already run.
+
+Measured effect: Same-byte S025 E0/E1 subtraction was 10.354/10.323 s over seven phases. Whole command was about 23.6 s versus stock 44.4 s (46.9% saved); with this hook toggled off the same bytes were about 33.9 s (about 23.6% saved). Entry point: python -m pylint only.
+
+Assumptions and limits: public run_pylint and the installed console script remain unarmed in BASE; third-party finalizer-only cleanup is residual. Reporter files are closed by the preceding patch.
+
+Contract: this patch claims only the necessary condition and assumptions
+above. Its measured effect is not additive unless the cited evidence says so.
+
+Evidence: /opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/T2/S024/M003/candidate-team/LEDGER.md
+Evidence: /opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/TA/S025/M001/candidate-review-B04/LIFECYCLE-FINAL-LEDGER.md
+
+---
+diff -ruN --strip-trailing-cr a/pylint/pylint/__main__.py b/pylint/pylint/__main__.py
+--- a/pylint/pylint/__main__.py
++++ b/pylint/pylint/__main__.py
+@@ -4,7 +4,168 @@
+ # For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
+ # Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
+ 
++"""The ``python -m pylint`` command.
++
++This module is the one entry point where pylint owns the whole process: it is reached only by
++``python -m pylint``, never by ``import pylint``, and an embedder is definitionally absent. The
++``pylint`` console script calls `pylint.run_pylint` directly and is NOT covered by anything here.
++"""
++
++from __future__ import annotations
++
++import atexit
++import os
++import sys
++import threading
++
+ import pylint
+ 
++#: Exit status captured from the SystemExit the command terminates with, or None if it did not
++#: terminate that way. None means the exit below does nothing and the interpreter shuts down
++#: exactly as stock does.
++_exit_status: int | None = None
++
++
++def _exit_without_finalizing() -> None:
++    """Leave the process at the end of the command instead of finalizing the interpreter.
++
++    WHAT IS REMOVED. Nothing pylint does; only what CPython does after pylint is finished.
++    Measured on all seven canonical phases (T2, S024/M003, job 3bb3eefc5b014e9e8258188d4e01f179):
++    interpreter finalization is 27-50% of the whole command -- 1512 ms of a 3033 ms startup run,
++    3168 ms of a web run -- averaging 1.17-1.26 us per live allocated block at exit. A lint command
++    builds a large object graph, holds nearly all of it to the end, and then the runtime walks it to
++    free memory it is about to return to the OS anyway.
++
++    That per-block figure is an AVERAGE, and an earlier version of this comment called it one law.
++    It does not price a particular population: changing the collector pacing removes blocks that
++    cost 1.97 us each on web against an average of 1.05, and on startup and click-ext the same
++    change moves the exit block count by 0.02% and 0.13% while still moving teardown by 110-124 ms
++    -- so part of this cost follows collector pacing rather than the number of objects freed (T2,
++    S024/M003, job 92dc12623c5341cfb3fc31f38a67619e). Do not price an allocation change as
++    microseconds-per-block on paper; measure it.
++
++    WHAT IS NOT REMOVED, and it belongs in the first sentence of any table quoting this: no lint
++    runs faster because of this. Startup, parsing, inference, traversal and reporting are
++    byte-for-byte the work they were. Only process teardown is deleted, and only for
++    ``python -m pylint``. Every percentage measured on a tree carrying this hunk therefore has
++    teardown out of the numerator AND out of the denominator, so an unrelated lint-time mechanism
++    reads a LARGER percentage here for the same milliseconds. Stack in milliseconds.
++
++    WHY IT IS SAFE HERE AND NOWHERE ELSE. Every observer that could run during that walk either
++    has already run, or is checked for below, or is named as a residual:
++
++    * Non-daemon threads. ``threading._shutdown`` joins them BEFORE atexit handlers run, so by the
++      time this executes they are finished. The ``active_count`` test below is belt and braces:
++      if anything is still alive, this declines and the process finalizes normally.
++    * Other ``atexit`` handlers. They run in LIFO order, so handlers registered after this one
++      have already run when this is called. A handler registered BEFORE it -- the shape of
++      ``coverage run -m pylint``, whose data file is written from an atexit handler -- would be
++      skipped, so this declines whenever any registered callback remains. The witness for that
++      case is in the team record; do not remove that test because it looks defensive.
++    * Reporter output files. These are closed on the run path itself
++      (`pylint.lint.run.Run.__init__`), not by a finalizer. That repair is a bug fix in its own
++      right and it is what makes this safe: without it, ``--output-format=json2:FILE,json2``
++      under a skipped finalization loses the file output entirely at ordinary report sizes --
++      0 of 800 bytes and 0 of 11,748 bytes, against a 754,741-byte report that loses only its
++      trailing newline -- while stdout stays byte-identical (T2, S024/M003, jobs
++      6832b9e96052430a9a849a01c4acb730 and 602e600775bf46ada8c15cf2b2a4a20f). That is the one
++      configuration a corpus parity run cannot see, and the small payload is the bad case.
++      With the repair in place, the file and the stdout sub-reporter of the same MultiReporter
++      write the same number of bytes in the same process at every size tested, and full message
++      identity under the R0801 rule is unchanged across entry points (job
++      160531b5fa9444c080ca0fbabfbad77f).
++    * Buffered standard streams. Flushed below, with the failure path made to match what the
++      interpreter does: a broken pipe exits 120 rather than escaping as a traceback.
++    * Somebody else's exit status. Being executed under the name ``__main__`` is not the same as
++      BEING the process's main program: ``runpy.run_module("pylint", run_name="__main__")``
++      installs a temporary module for the duration and restores the caller's ``__main__``
++      afterwards, so a wrapper that runs a lint and then exits on its own terms reaches this code
++      with an exit status it does not own. Measured (T2, S024/M003, job
++      81ad717b94b74b9e99d4f6459c1ce152): before the identity test below, such a wrapper exited 28
++      where its own ``sys.exit(0)`` and the finalizing reference both say 0, once and twice over.
++      The test is made at exit rather than at import precisely because that is where the two
++      shapes differ.
++
++    THE RESIDUAL, stated rather than gated: a ``__del__`` or weakref callback belonging to a
++    plugin's own object, which performs an effect and is reached only by finalization -- a
++    temporary directory removed by its own finalizer is the usual shape. Nothing here can
++    enumerate a third party's. It can enumerate ours: across the shipped pylint and astroid
++    source, the only ``__del__`` that performs an effect is ``MultiReporter.__del__``, handled
++    above, and the only other finalization-time cleanup lives in the pyreverse graph writers,
++    which ``python -m pylint`` never reaches. A plugin that needs an effect at process end
++    should use atexit, which is preserved -- including a handler registered part-way through
++    the lint, which runs first under LIFO and was witnessed running while this exit fired
++    (job 4b5c498fe79f4fc5852574747eae1e57).
++    """
++    status = _exit_status
++    if status is None:
++        return
++    # Decline unless this namespace is STILL the process's main program. Under `python -m pylint`
++    # runpy executes this file directly in `sys.modules["__main__"].__dict__`, so the identity
++    # holds here and at exit. Under `runpy.run_module("pylint", run_name="__main__")` -- a library
++    # call from inside another program -- runpy runs it in a temporary module and puts the caller's
++    # `__main__` back before the interpreter shuts down, so the identity fails and the caller keeps
++    # the exit status, the finalization and the process it owns.
++    if getattr(sys.modules.get("__main__"), "__dict__", None) is not _THIS_NAMESPACE:
++        return
++    # Decline unless this was the FIRST atexit registration in the process. atexit runs callbacks
++    # in LIFO order, so everything registered after this one -- including anything registered
++    # during the lint itself -- has already run by the time this is called, and skipping the rest
++    # of the list is only unsafe if something was registered BEFORE it. `coverage run -m pylint`,
++    # whose data file is written from an atexit handler installed before pylint is imported, is
++    # exactly that case and is declined here.
++    #
++    # The count is taken at registration, not now: measured on the pinned interpreter (T2,
++    # S024/M003, job 31634ee34f874e56add2f3b1a47c3dcb), `_ncallbacks()` reports how many are
++    # registered rather than how many remain -- two handlers both read 2 from inside themselves --
++    # so a count read at exit time cannot tell "already ran" from "about to be skipped", and
++    # reading it at exit made this decline on three of the seven canonical phases -- jinja2, web
++    # and rich read +5.68/+9.86/+7.46 instead of +34.71/+37.60/+31.12 (jobs
++    # 7a54094abc0242dd82738047f5f18dbe and 256e9513aa1f4038bd4a7805c33ee557) -- because those
++    # phases register a handler part-way through the run, after this one.
++    if _PRE_EXISTING_ATEXIT_CALLBACKS != 0:
++        return
++    if threading.active_count() != 1:
++        return
++    for name in ("sys.stdout", "sys.stderr"):
++        stream = getattr(sys, name.partition(".")[2], None)
++        if stream is None:
++            continue
++        try:
++            stream.flush()
++        except (OSError, ValueError) as exc:
++            # CPython reports a failed shutdown flush on stderr and exits 120. Reproduce both,
++            # rather than letting this escape as an unhandled exception -- which would exit 1
++            # with a traceback stock never prints. Witnessed on a closed stdout pipe: both this
++            # path and the stock finalization path exit 120 (T2, S024/M003, job
++            # dcbe8cb607f7431f82b6909f0bdabea4).
++            status = 120
++            try:
++                sys.stderr.write(
++                    f"Exception ignored while flushing {name}:\n"
++                    f"{type(exc).__name__}: {exc}\n"
++                )
++                sys.stderr.flush()
++            except BaseException:  # pylint: disable=broad-except  # nothing left to report on
++                pass
++    os._exit(status)
++
++
++#: How many atexit callbacks existed before this module registered its own. Zero means nothing
++#: can be skipped by leaving early; anything else means this module declines. `_ncallbacks` is
++#: private, so its absence is treated as "cannot tell" and also declines.
++_PRE_EXISTING_ATEXIT_CALLBACKS = getattr(atexit, "_ncallbacks", lambda: -1)()
++
++#: This module's own namespace. Compared at exit against `sys.modules["__main__"].__dict__` to
++#: distinguish "I am the program" from "I was called as a library under the name __main__".
++_THIS_NAMESPACE = globals()
++
++atexit.register(_exit_without_finalizing)
++
+ pylint.modify_sys_path()
+-pylint.run_pylint()
++try:
++    pylint.run_pylint()
++except SystemExit as exc:
++    if isinstance(exc.code, int) and not isinstance(exc.code, bool):
++        _exit_status = exc.code
++    raise

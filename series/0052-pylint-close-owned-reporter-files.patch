@@ -1,0 +1,122 @@
+Subject: [PATCH 52/58] pylint: close owned reporter files on the exit path
+
+Mechanism: Record output-file closers on PyLinter and invoke them before an exit=True run exits, independent of later reporter replacement.
+
+Necessary condition: every non-empty output file is opened by _load_reporters and every exit=True path after report generation passes this point; the linter object itself cannot be swapped by a plugin.
+
+Measured effect: This is a correctness prerequisite for fast exit, not a speed claim. Four module/console and reporter-swap arms wrote byte-identical output; without it small fast-exit reports lost all file bytes.
+
+Assumptions and limits: exit=False embedders retain ownership; third-party files known only to plugin finalizers remain outside this mechanism.
+
+Contract: this patch claims only the necessary condition and assumptions
+above. Its measured effect is not additive unless the cited evidence says so.
+
+Evidence: /opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/T2/S024/M003/candidate-team/LEDGER.md
+Evidence: /opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/teams/T2/S024/M004/candidate-team/LEDGER.md
+
+---
+diff -ruN --strip-trailing-cr a/pylint/pylint/lint/pylinter.py b/pylint/pylint/lint/pylinter.py
+--- a/pylint/pylint/lint/pylinter.py
++++ b/pylint/pylint/lint/pylinter.py
+@@ -315,6 +315,19 @@
+             self.set_reporter(TextReporter())
+         self._reporters: dict[str, type[reporters.BaseReporter]] = {}
+         """Dictionary of possible but non-initialized reporters."""
++        self._output_file_closers: list[Callable[[], None]] = []
++        """Closers for files opened by ``--output-format=<name>:<path>``.
++
++        Recorded here rather than reached through ``self.reporter``, because
++        ``set_reporter`` is public API: a plugin that replaces the reporter after
++        configuration -- the constructible shape is a checker calling it from
++        ``visit_module`` -- leaves the run path with no route to the files this
++        linter opened, and under ``python -m pylint`` (see ``pylint/__main__.py``)
++        nothing finalizes the ``MultiReporter`` either, so the file output is lost
++        entirely. Witnessed: 0 bytes written against 2360 on stdout, on our entry
++        point only (T2, S024/M004, job 506650626f3f410aa7dcefc5b129c3a8). The
++        linter is the one object in that path no party can replace.
++        """
+ 
+         # Attributes for checkers and plugins
+         self._checkers: defaultdict[str, list[checkers.BaseChecker]] = (
+@@ -456,6 +469,13 @@
+             # Extend the lifetime of all opened output files
+             close_output_files = stack.pop_all().close
+ 
++        if output_files:
++            # Record the closer on the linter as well as handing it to the
++            # MultiReporter below. ``ExitStack.close`` is idempotent, so a file
++            # reachable by both routes is closed once and the reporter route is
++            # left exactly as it was for anyone holding their own MultiReporter.
++            self._output_file_closers.append(close_output_files)
++
+         if len(sub_reporters) > 1 or output_files:
+             self.set_reporter(
+                 reporters.MultiReporter(
+diff -ruN --strip-trailing-cr a/pylint/pylint/lint/run.py b/pylint/pylint/lint/run.py
+--- a/pylint/pylint/lint/run.py
++++ b/pylint/pylint/lint/run.py
+@@ -238,6 +238,64 @@
+             MANAGER.clear_cache()
+ 
+         if exit:
++            # Files opened for `--output-format=<name>:<path>` are held open by a callable handed
++            # to MultiReporter, and the only caller of that callable is MultiReporter.__del__ --
++            # which, because the reporter is in a reference cycle with the linter, runs whenever
++            # the collector or interpreter finalization gets to it, not when this command is
++            # finished. Nothing on the run path closed them. Close them here, now that every
++            # report has been written and the next statement terminates the process: the bytes a
++            # caller was promised are on disk before we exit, and they no longer depend on a
++            # finalizer. Anything else holding the reporter is unaffected; ExitStack.close() is
++            # idempotent, so the existing __del__ remains correct and harmless.
++            #
++            # This is a correctness repair, not tidiness, and the loss it prevents is
++            # size-dependent, which is why it was argued about before it was measured. With the
++            # close below swallowed exactly once -- the pre-repair path reconstructed on these
++            # bytes -- and no interpreter finalization, `--output-format=json2:FILE,json2` wrote
++            # 0 of 800 bytes for a one-message report and 0 of 11,748 for a 21-message report,
++            # while a 754,741-byte report lost only its trailing newline (T2, S024/M003, job
++            # 602e600775bf46ada8c15cf2b2a4a20f). A payload smaller than the text layer's buffer
++            # is lost entirely; a payload far larger than it is written through and looks fine.
++            # Any argument from "it is only a buffer" therefore has the sign backwards: the
++            # common case -- one file, a handful of messages -- is the total loss.
++            #
++            # PLACEMENT, as a necessary condition rather than a convenience. An output file can
++            # hold unflushed bytes only after something has been written to it, and nothing is
++            # written before `linter.check`/`generate_reports` above. Every exit that can be
++            # taken after those two calls passes through this point; the three that precede them
++            # (no files to lint, a negative --jobs, an unusable --output target) leave the file
++            # open but empty, and both arms then produce the same empty file and the same exit
++            # code 32 (job 292e04d018794ea48d3e7f8d4a593cc4). So closing here is sufficient for
++            # every path, and no earlier close is needed.
++            #
++            # WHY THIS SITS INSIDE `if exit:` and not above it. With `exit=False` -- the public
++            # embedding form, `Run(args, exit=False)` -- the command returns to a caller that is
++            # still holding the linter and its reporter and may write through it again. Closing
++            # its files there would shorten a lifetime the caller owns, and that caller is a
++            # party we can name, unlike anyone harmed by leaving stock behaviour alone on a path
++            # no process-exit optimisation reaches. Embedders keep the finalizer semantics they
++            # have today.
++            # The reporter route below is not sufficient on its own. `set_reporter` is
++            # public API and `linter.reporter` is replaceable at any point after
++            # configuration, so a plugin that wraps or replaces the reporter -- a checker
++            # calling `set_reporter` from `visit_module` is the constructible shape -- takes
++            # the files out of reach of the getattr below, and with finalization skipped
++            # nothing else closes them. Witnessed on these bytes: the FILE of
++            # `--output-format=json2:FILE,json2` read 0 bytes against 2360 on stdout, on
++            # `python -m pylint` only, with the console-script arm correct in both
++            # configurations (T2, S024/M004, job 506650626f3f410aa7dcefc5b129c3a8); all four
++            # arms read 2360 after this repair (job e249cd1ac95c4d289d1a51e1ed0c13a9).
++            #
++            # The linter is the one object on this path no party can replace, so the closer
++            # is recorded there at open time (`PyLinter._load_reporters`) and called here.
++            # Both routes are kept: `ExitStack.close` is idempotent, so a file reachable
++            # both ways is closed once, and a caller who built their own MultiReporter and
++            # handed it to `set_reporter` keeps the behaviour they have today.
++            for close_recorded_output_files in linter._output_file_closers:
++                close_recorded_output_files()
++            close_output_files = getattr(linter.reporter, "close_output_files", None)
++            if close_output_files is not None:
++                close_output_files()
+             if linter.config.exit_zero:
+                 sys.exit(0)
+             elif linter.any_fail_on_issues():

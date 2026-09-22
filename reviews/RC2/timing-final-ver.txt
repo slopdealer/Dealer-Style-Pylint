@@ -1,0 +1,23 @@
+six paired seven-phase rounds per CPython version, python -m pylint, CPU 43; positive = arm FASTER than stock (first arm)
+== CPython 3.11 | /opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/upstream/pylint/pylint/__init__.py /opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/upstream/astroid/astroid/__init__.py 3.11.16
+  stock      summed median   59.013 s   vs stock  +0.000%  wins 0/6   peak HWM 243356 KiB
+  final      summed median   40.435 s   vs stock +31.152%  wins 6/6   peak HWM 233404 KiB
+  final-off  summed median   51.786 s   vs stock +12.009%  wins 6/6   peak HWM 232392 KiB
+     stock {'startup': 0.0, 'werkzeug': 0.0, 'jinja2': 0.0, 'click': 0.0, 'web': 0.0, 'rich': 0.0, 'click-ext': 0.0}
+     final {'startup': 39.559, 'werkzeug': 30.041, 'jinja2': 33.07, 'click': 33.505, 'web': 29.602, 'rich': 28.342, 'click-ext': 31.944}
+     final-off {'startup': 13.859, 'werkzeug': 11.279, 'jinja2': 13.692, 'click': 11.264, 'web': 11.78, 'rich': 12.717, 'click-ext': 10.51}
+== CPython 3.12 | /opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/upstream/pylint/pylint/__init__.py /opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/upstream/astroid/astroid/__init__.py 3.12.14
+  stock      summed median   53.743 s   vs stock  +0.000%  wins 0/6   peak HWM 239500 KiB
+  final      summed median   35.962 s   vs stock +33.148%  wins 6/6   peak HWM 222460 KiB
+  final-off  summed median   47.379 s   vs stock +12.112%  wins 6/6   peak HWM 222452 KiB
+     stock {'startup': 0.0, 'werkzeug': 0.0, 'jinja2': 0.0, 'click': 0.0, 'web': 0.0, 'rich': 0.0, 'click-ext': 0.0}
+     final {'startup': 46.014, 'werkzeug': 30.56, 'jinja2': 32.685, 'click': 39.166, 'web': 30.886, 'rich': 31.001, 'click-ext': 33.456}
+     final-off {'startup': 12.802, 'werkzeug': 10.082, 'jinja2': 11.146, 'click': 15.801, 'web': 10.727, 'rich': 14.021, 'click-ext': 10.144}
+== CPython 3.13 | /opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/upstream/pylint/pylint/__init__.py /opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/upstream/astroid/astroid/__init__.py 3.13.15
+  stock      summed median   47.998 s   vs stock  +0.000%  wins 0/6   peak HWM 246276 KiB
+  final      summed median   30.591 s   vs stock +36.317%  wins 6/6   peak HWM 233324 KiB
+  final-off  summed median   41.104 s   vs stock +14.348%  wins 6/6   peak HWM 233412 KiB
+     stock {'startup': 0.0, 'werkzeug': 0.0, 'jinja2': 0.0, 'click': 0.0, 'web': 0.0, 'rich': 0.0, 'click-ext': 0.0}
+     final {'startup': 51.594, 'werkzeug': 34.333, 'jinja2': 36.259, 'click': 39.52, 'web': 34.169, 'rich': 33.777, 'click-ext': 38.169}
+     final-off {'startup': 15.615, 'werkzeug': 12.882, 'jinja2': 14.745, 'click': 13.531, 'web': 14.197, 'rich': 16.328, 'click-ext': 12.79}
+done

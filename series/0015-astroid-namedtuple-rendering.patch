@@ -1,0 +1,52 @@
+Subject: [PATCH 15/58] astroid: specialize exact namedtuple field formatting operands
+
+Mechanism: Render exact string/integer field pairs with f-strings, retaining format()
+for every customized operand pair and fresh parsing of the generated source.
+
+Necessary condition: exact native str and int operands have the same text under the two
+formatting templates; other operand protocols require the original formatter.
+
+Measured effect: S022 M004 composite versus S021: +0.9719%, 6/6 paired wins,
+90% interval [+0.855, +1.020]. This component has no isolated
+official estimate; the grouped result must not be added to other gains.
+
+Assumptions and limits: exact operands per pair; this is the M004 renderer specialization,
+not M005's excluded rendering cache. No parse result is shared.
+
+Contract: this patch claims only the necessary condition and assumptions
+above. Its measured effect is not additive unless the cited evidence says so.
+
+Evidence: /opt/zkgolf/corpus/Leagues/scouts/S022-END/ASTRA-FINDINGS.md
+
+---
+diff -ruN --strip-trailing-cr a/astroid/astroid/brain/brain_namedtuple_enum.py b/astroid/astroid/brain/brain_namedtuple_enum.py
+--- a/astroid/astroid/brain/brain_namedtuple_enum.py
++++ b/astroid/astroid/brain/brain_namedtuple_enum.py
+@@ -40,6 +40,12 @@
+ }
+ 
+ 
++# Capture exact formatting operand types without invoking customized type().
++_NAMEDTUPLE_TYPE = ().__class__.__class__
++_NAMEDTUPLE_STR = "".__class__
++_NAMEDTUPLE_INT = (0).__class__
++
++
+ def _infer_first(node, context):
+     if isinstance(node, util.UninferableBase):
+         raise UseInferenceDefault
+@@ -251,7 +257,13 @@
+         "doc='Alias for field number {index:d}')"
+     )
+     field_defs = "\n".join(
+-        field_def.format(name=name, index=index)
++        (
++            f"    {name} = property(lambda self: self[{index}], "
++            f"doc='Alias for field number {index}')"
++            if _NAMEDTUPLE_TYPE(name) is _NAMEDTUPLE_STR
++            and _NAMEDTUPLE_TYPE(index) is _NAMEDTUPLE_INT
++            else field_def.format(name=name, index=index)
++        )
+         for index, name in enumerate(attributes)
+     )
+     fake = AstroidBuilder(AstroidManager()).string_build(f"""
