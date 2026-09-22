@@ -1,6 +1,6 @@
-from pylint._console import _run_pylint_console as run
+from pylint._console import _run_pylint_console
 try:
-    run()
+    _run_pylint_console()
 except SystemExit as exc:
     assert exc.code == 0
 

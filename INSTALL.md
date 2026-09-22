@@ -7,8 +7,10 @@ python -m pip install --find-links "https://OWNER.github.io/REPOSITORY/find-link
 python -m pip install --find-links "https://OWNER.github.io/REPOSITORY/find-links/" "pylint==4.1.0.dev0+league.2"
 ```
 
-The distribution and import names remain `astroid` and `pylint`. The exact local pins select these wheel bytes and the Pylint wheel requires the matching Astroid wheel. For local validation, use:
+The distribution and import names remain `astroid` and `pylint`; the existing `pylint`, `pylint-config`, `pyreverse`, and `symilar` commands remain available. Exact pins identify these release bytes and Pylint requires the matching Astroid wheel.
+
+For this local checkout, substitute:
 
 ```text
-file:///opt/zkgolf/corpus/Leagues/scouts/RELEASE-GATES/wheels-final2/find-links/
+file:///opt/zkgolf/corpus/Leagues/scouts/RELEASE-GATES/wheels-final4/find-links/
 ```

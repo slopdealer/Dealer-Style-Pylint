@@ -22,7 +22,7 @@ any time is counted.
 
 | CPython | whole command, default settings | same bytes, both speed switches off |
 |---|---:|---:|
-| 3.14 | **43.5%** faster (42 of 42 rounds; judge) | 13% |
+| 3.14 | **43.7%** faster (42 of 42 rounds; judge) | 13% |
 | 3.13 | 36% | 14% |
 | 3.12 | 33% | 12% |
 | 3.11 | 31% | 12% |
@@ -76,5 +76,5 @@ Repository: `https://github.com/OWNER/REPOSITORY` (README, install, change log w
 patch series, all reviews). To go back: `pip install --force-reinstall` your previous pins.
 
 The installed `pylint` console script, the command most people actually run, was timed separately in fresh
-virtual environments against upstream's installed console script: **30.6% faster** on the same seven phases, 6 of 6
+virtual environments against upstream's installed console script: **37.6% faster** on the same seven phases, 6 of 6
 rounds, identical output.

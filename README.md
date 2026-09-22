@@ -7,13 +7,13 @@ A drop-in build of Pylint and Astroid. Install the two wheels in place of the up
 same `pylint ...` or `python -m pylint ...` command, configuration, pragmas, plugins and CI you already use.
 Diagnostics are identical to upstream on every corpus and test suite we ran; the command finishes sooner.
 
-**Headline (CPython 3.14.0, `python -m pylint`, release defaults):** the release tree used **43.54% less
+**Headline (CPython 3.14.0, `python -m pylint`, release defaults):** the release tree used **43.67% less
 whole-command wall time** than pinned stock Pylint 4.1.0-dev0 plus Astroid 4.4.0-dev0 on the frozen
 249-file, seven-phase league corpus, winning 42 of 42 paired rounds, with a 7.1% smaller peak RSS. Most of
 that is the two process-level mechanisms: the same bytes with both switches off (stock exit, stock
 collector) save 13.1% on six paired rounds, which is the lint-time part. The table below gives both numbers
 for every Python version. The judge result is `reviews/RC2/RC2-REPORT.md` (confirmation section); the
-machine-readable receipt is benchmark job `8e566d6624cd4c6fb2313d2ee30e1b82`.
+machine-readable receipt is benchmark job `b404ec9d293a4eab87685f0b954dd419`.
 
 Both packages carry a PEP 440 local version label (`+league.2`). Nothing about the import names, the
 console scripts or the configuration model changes.
@@ -44,7 +44,7 @@ tree and are byte-identical:
 | wheel | SHA-256 |
 |---|---|
 | `astroid-4.4.0.dev0+league.2-py3-none-any.whl` | `74500fd8a370a9efa330ad848a686c9bc728a12020a962239c29c309c3749e75` |
-| `pylint-4.1.0.dev0+league.2-py3-none-any.whl` | `a06e3b5964d04c40a5ae2d6253fc50a037e71d2df1e7ee8d259a6cb5f09277d3` | Fresh `uv` installs on CPython 3.11,
+| `pylint-4.1.0.dev0+league.2-py3-none-any.whl` | `9a6718f1dacf6b3fec59ef2638bf8b9cb9eb415c45609e25a181ef8a2c53c650` | Fresh `uv` installs on CPython 3.11,
 3.13 and 3.14 ran the seven corpus phases through both `pylint` and `python -m pylint` with 42/42
 normalized message, statistics and exit-code comparisons equal to stock (`wheels/receipts/`).
 
@@ -63,8 +63,13 @@ when anything else owns the process: an `exec` or `runpy` wrapper, a test harnes
 `run_pylint()` or `pylint.lint.Run`, coverage or tracing, a live non-daemon thread, a pre-existing or
 later-registered `atexit` handler, or an unsupported interpreter (CPython 3.11–3.14 are supported). The
 one stated contract: with fast exit taken, `__del__` finalizers on cyclic plugin objects do not run at
-exit. Registering an `atexit` handler makes the shortcut decline, so a plugin that needs an exit hook keeps
-it.
+exit. An `atexit` handler registered before Pylint starts (the `coverage run` shape) makes the shortcut decline
+on both entry points. A handler registered during the lint has already run when the shortcut fires (`atexit`
+is last-in-first-out); on `python -m pylint` the shortcut is then still taken, so output such a handler left in
+an unflushed buffered file is lost (flush what you write), while the installed `pylint` script is stricter and
+declines. `logging.shutdown`, registered whenever `logging` is first imported, is handled on both routes: the
+boundary imports `logging` up front, accounts for that callback exactly, and calls `logging.shutdown()` before
+exiting so buffered log handlers are flushed and closed.
 
 ```console
 PYLINT_FAST_EXIT=0 pylint ...
@@ -91,16 +96,16 @@ change and every stated contract in this release.
 
 | Entry point | Fast exit | Pacing | Measured saving vs stock |
 |---|---|---|---|
-| `python -m pylint` | yes, when the interpreter launched the module | yes | 43.54% whole-command, 42/42, CPython 3.14 (judge, 42 rounds) |
-| installed `pylint` console script | yes: the script routes through the process-owning module boundary (`pylint._console`) with the same guards | yes | **30.62%** whole-command vs stock's installed console script, 6/6 (six rounds, fresh venvs; table below) |
+| `python -m pylint` | yes, when the interpreter launched the module | yes | 43.67% whole-command, 42/42, CPython 3.14 (judge, 42 rounds) |
+| installed `pylint` console script | yes: the script routes through the process-owning module boundary (`pylint._console`) with the same guards | yes | **37.64%** whole-command vs stock's installed console script, 6/6 (six rounds, fresh venvs; table below) |
 | `run_pylint()` / `pylint.lint.Run(...)` from your own code | no (never armed for callers) | yes, for the duration of the command | lint-time saving only; no separate number claimed |
 
 Installed wheels in fresh venvs (stock installed from the pinned upstream trees), six paired seven-phase rounds, CPU 42, output identical across all four arms and every round: yes:
 
 | entry point (installed) | stock median | league median | saved | wins | peak RSS vs stock |
 |---|---:|---:|---:|---:|---:|
-| `pylint` console script | 42.656 s | 29.603 s | **30.62%** | 6/6 | +6.8% smaller |
-| `python -m pylint` | 42.678 s | 23.986 s | **43.82%** | 6/6 | +7.0% smaller |
+| `pylint` console script | 42.639 s | 26.588 s | **37.64%** | 6/6 | +6.8% smaller |
+| `python -m pylint` | 42.735 s | 23.971 s | **43.89%** | 6/6 | +6.8% smaller |
 
 The console script gets the same treatment because the wheel's entry point is defined as the owned module
 route rather than the public `run_pylint` function; the 21-case console boundary witness (RECORD ownership,
@@ -117,7 +122,7 @@ whole-command with the release defaults / the same bytes with both switches off:
 | 3.11.16 | identical | 31.15% (6/6) | 12.01% (6/6) | 4.1% smaller |
 | 3.12.14 | identical | 33.15% (6/6) | 12.11% (6/6) | 7.1% smaller |
 | 3.13.15 | identical | 36.32% (6/6) | 14.35% (6/6) | 5.3% smaller |
-| 3.14.0 | identical | 45.61% (6/6); **43.54% on the judge's 42 rounds** | 13.11% (6/6) | 5.6% smaller (7.1% on the judge) |
+| 3.14.0 | identical | 45.61% (6/6); **43.67% on the judge's 42 rounds** | 13.11% (6/6) | 5.6% smaller (7.1% on the judge) |
 
 "Identical" means the full astroid and pylint upstream suites give the same pass/fail set as stock on that
 interpreter, after the two documented pyreverse fixture refreshes (`reviews/RELEASE-GATES/version-matrix.md`).

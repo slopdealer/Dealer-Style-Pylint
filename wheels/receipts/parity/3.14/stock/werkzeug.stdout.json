@@ -12003,7 +12003,7 @@
         {
             "type": "refactor",
             "symbol": "duplicate-code",
-            "message": "Similar lines in 2 files\n==werkzeug.sansio.request:[267:276]\n==werkzeug.sansio.response:[368:376]\n    )\n    content_encoding = header_property[str](\n        \"Content-Encoding\",\n        doc=\"\"\"The Content-Encoding entity-header field is used as a\n        modifier to the media-type. When present, its value indicates\n        what additional content codings have been applied to the\n        entity-body, and thus what decoding mechanisms must be applied\n        in order to obtain the media-type referenced by the Content-Type",
+            "message": "Similar lines in 2 files\n==werkzeug.sansio.request:[267:276]\n==werkzeug.sansio.response:[368:376]\n        )\n\n    content_encoding = header_property[str](\n        \"Content-Encoding\",\n        doc=\"\"\"The Content-Encoding entity-header field is used as a\n        modifier to the media-type. When present, its value indicates\n        what additional content codings have been applied to the\n        entity-body, and thus what decoding mechanisms must be applied\n        in order to obtain the media-type referenced by the Content-Type",
             "messageId": "R0801",
             "confidence": "UNDEFINED",
             "module": "werkzeug.wrappers.request",
@@ -12093,7 +12093,7 @@
         {
             "type": "refactor",
             "symbol": "duplicate-code",
-            "message": "Similar lines in 2 files\n==werkzeug.datastructures.__init__:[41:56]\n==werkzeug.datastructures.structures:[1220:1231]\n    if name == \"OrderedMultiDict\":\n        from .structures import _OrderedMultiDict\n\n        warnings.warn(\n            \"'OrderedMultiDict' is deprecated and will be removed in Werkzeug\"\n            \" 3.2. Use 'MultiDict' instead.\",\n            DeprecationWarning,\n            stacklevel=2,\n        )\n        return _OrderedMultiDict\n\n    if name == \"ImmutableOrderedMultiDict\":\n        from .structures import _ImmutableOrderedMultiDict\n\n        warnings.warn(",
+            "message": "Similar lines in 2 files\n==werkzeug.datastructures.__init__:[41:56]\n==werkzeug.datastructures.structures:[1220:1231]\n    if name == \"OrderedMultiDict\":\n        warnings.warn(\n            \"'OrderedMultiDict' is deprecated and will be removed in Werkzeug\"\n            \" 3.2. Use 'MultiDict' instead.\",\n            DeprecationWarning,\n            stacklevel=2,\n        )\n        return _OrderedMultiDict\n\n    if name == \"ImmutableOrderedMultiDict\":\n        warnings.warn(",
             "messageId": "R0801",
             "confidence": "UNDEFINED",
             "module": "werkzeug.wrappers.request",

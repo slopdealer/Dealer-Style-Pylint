@@ -1,0 +1,105 @@
+{
+ "rounds": 6,
+ "parity": {
+  "startup": {
+   "equal_across_arms_and_rounds": true,
+   "distinct": 1
+  },
+  "werkzeug": {
+   "equal_across_arms_and_rounds": true,
+   "distinct": 1
+  },
+  "jinja2": {
+   "equal_across_arms_and_rounds": true,
+   "distinct": 1
+  },
+  "click": {
+   "equal_across_arms_and_rounds": true,
+   "distinct": 1
+  },
+  "web": {
+   "equal_across_arms_and_rounds": true,
+   "distinct": 1
+  },
+  "rich": {
+   "equal_across_arms_and_rounds": true,
+   "distinct": 1
+  },
+  "click-ext": {
+   "equal_across_arms_and_rounds": true,
+   "distinct": 1
+  }
+ },
+ "summed": {
+  "stock-console": {
+   "median_s": 42.639,
+   "vs_stock_same_entry_pct": 0.0,
+   "wins": 0,
+   "max_hwm_kib": 268312,
+   "median_hwm_kib": 267732
+  },
+  "league-console": {
+   "median_s": 26.588,
+   "vs_stock_same_entry_pct": 37.6376,
+   "wins": 6,
+   "max_hwm_kib": 249592,
+   "median_hwm_kib": 249582
+  },
+  "stock-m": {
+   "median_s": 42.735,
+   "vs_stock_same_entry_pct": 0.0,
+   "wins": 0,
+   "max_hwm_kib": 267900,
+   "median_hwm_kib": 267544
+  },
+  "league-m": {
+   "median_s": 23.971,
+   "vs_stock_same_entry_pct": 43.8945,
+   "wins": 6,
+   "max_hwm_kib": 249440,
+   "median_hwm_kib": 249430
+  }
+ },
+ "per_phase": {
+  "stock-console": {
+   "startup": 0.0,
+   "werkzeug": 0.0,
+   "jinja2": 0.0,
+   "click": 0.0,
+   "web": 0.0,
+   "rich": 0.0,
+   "click-ext": 0.0
+  },
+  "league-console": {
+   "startup": 55.208,
+   "werkzeug": 42.312,
+   "jinja2": 43.414,
+   "click": 45.207,
+   "web": 19.105,
+   "rich": 38.846,
+   "click-ext": 44.06
+  },
+  "stock-m": {
+   "startup": 0.0,
+   "werkzeug": 0.0,
+   "jinja2": 0.0,
+   "click": 0.0,
+   "web": 0.0,
+   "rich": 0.0,
+   "click-ext": 0.0
+  },
+  "league-m": {
+   "startup": 55.744,
+   "werkzeug": 43.034,
+   "jinja2": 42.331,
+   "click": 44.164,
+   "web": 45.439,
+   "rich": 40.094,
+   "click-ext": 43.387
+  }
+ },
+ "freeze": {
+  "stock": "astroid @ file:///opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/upstream/astroid\ndill==0.4.1\nisort==9.0.1\nmccabe==0.7.0\nmypy-extensions==1.1.0\nplatformdirs==4.11.12\npylint @ file:///opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/upstream/pylint\ntomlkit==0.15.1\n",
+  "league": "astroid==4.4.0.dev0+league.2\ndill==0.4.1\nisort==9.0.1\nmccabe==0.7.0\nmypy-extensions==1.1.0\nplatformdirs==4.11.12\npylint==4.1.0.dev0+league.2\ntomlkit==0.15.1\n"
+ }
+}

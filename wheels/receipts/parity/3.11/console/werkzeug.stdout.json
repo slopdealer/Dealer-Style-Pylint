@@ -11958,7 +11958,7 @@
         {
             "type": "refactor",
             "symbol": "duplicate-code",
-            "message": "Similar lines in 2 files\n==werkzeug.datastructures.headers:[540:565]\n==werkzeug.datastructures.structures:[448:469]\n        if not isinstance(other, cabc.Mapping):\n            return NotImplemented\n\n        rv = self.copy()\n        rv.update(other)\n        return rv\n\n    def __ior__(  # type: ignore[override]\n        self,\n        other: (\n            cabc.Mapping[K, V | list[V] | tuple[V, ...] | set[V]]\n            | cabc.Iterable[tuple[K, V]]\n        ),\n    ) -> te.Self:\n        if not isinstance(other, (cabc.Mapping, cabc.Iterable)):\n            return NotImplemented\n\n        self.update(other)\n        return self\n\n    @t.overload",
+            "message": "Similar lines in 2 files\n==werkzeug.datastructures.headers:[540:565]\n==werkzeug.datastructures.structures:[448:469]\n        if not isinstance(other, cabc.Mapping):\n            return NotImplemented\n\n        rv = self.copy()\n        rv.update(other)\n        return rv\n\n    def __ior__(\n        self,\n        other: (\n            cabc.Mapping[str, t.Any | list[t.Any] | tuple[t.Any, ...] | cabc.Set[t.Any]]\n            | cabc.Iterable[tuple[str, t.Any]]\n        ),\n    ) -> te.Self:\n        if not isinstance(other, (cabc.Mapping, cabc.Iterable)):\n            return NotImplemented\n\n        self.update(other)\n        return self\n\n    def to_wsgi_list(self) -> list[tuple[str, str]]:\n        \"\"\"Convert the headers into a list suitable for WSGI.\n\n        :return: list\n        \"\"\"",
             "messageId": "R0801",
             "confidence": "UNDEFINED",
             "module": "werkzeug.wrappers.request",
@@ -12003,7 +12003,7 @@
         {
             "type": "refactor",
             "symbol": "duplicate-code",
-            "message": "Similar lines in 2 files\n==werkzeug.sansio.request:[244:254]\n==werkzeug.sansio.response:[343:350]\n    )\n    content_type = header_property[str](\n        \"Content-Type\",\n        doc=\"\"\"The Content-Type entity-header field indicates the media\n        type of the entity-body sent to the recipient or, in the case of\n        the HEAD method, the media type that would have been sent had\n        the request been a GET.\"\"\",",
+            "message": "Similar lines in 2 files\n==werkzeug.sansio.request:[244:254]\n==werkzeug.sansio.response:[343:350]\n        )\n\n    # Common Descriptors\n\n    content_type = header_property[str](\n        \"Content-Type\",\n        doc=\"\"\"The Content-Type entity-header field indicates the media\n        type of the entity-body sent to the recipient or, in the case of\n        the HEAD method, the media type that would have been sent had\n        the request been a GET.\"\"\",",
             "messageId": "R0801",
             "confidence": "UNDEFINED",
             "module": "werkzeug.wrappers.request",

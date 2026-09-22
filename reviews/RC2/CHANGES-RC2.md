@@ -157,3 +157,34 @@ output is the oracle, so the skip is reverted to stock's `if not isinstance(test
 Lesson for the series: a mechanism that skips an inference is not "unused" just because its value is unread; the
 inference's side effects on shared state are part of what stock's later checkers see. Same class as patch 0021's
 pandas false positive (inference-cache side effect).
+
+## Exit boundary made logging-aware on both routes (2026-09-23, after the installed console-script timing)
+
+Timing the installed `pylint` console script in fresh venvs against stock's showed 30.6% saved where the module
+route saved 43.8% on the same wheels. Per phase the console route lost its fast exit exactly on jinja2, web and
+rich. Cause: the linted project makes astroid import `logging`, whose first import registers `logging.shutdown`
+with `atexit`; the strict console boundary declined on any callback registered after it. The module route did
+not check later registrations at all, which was faster but not what its contract said ("registering an atexit
+handler makes the boundary decline") and skipped `logging.shutdown` outright.
+
+Change (`pylint/_fast_exit.py`): the boundary declines if any callback exists before it (both routes, unchanged
+in effect); it then imports `logging` while the count is known to be zero, so the single callback that can appear
+between the two reads is logging's own, and remembers whether it did; it registers; at exit, when it owns logging's
+callback, it runs `logging.shutdown()` itself before `os._exit`. Because `atexit` runs last-in-first-out, every
+callback registered after the boundary has already run by the time the boundary fires; what such a callback can
+still lose to `os._exit` is output it left in an unflushed buffered file. The two routes treat that residual
+differently, and both say so:
+
+- **module route (`python -m pylint`)**: accepts it — its measured contract since S024. A plugin's exit callback
+  runs; anything it leaves unflushed in a buffered file is lost (stdout/stderr are flushed by the boundary).
+  An interim build that declined here measured 37.97% on the judge instead of 43.5% because the web phase makes
+  astroid import `rlcompleter`, which registers a readline reset; declining on stdlib registrations of that kind
+  would cost most real projects the fast exit for nothing.
+- **installed console script**: strict — any callback registered after the boundary other than logging's own
+  makes it decline, as the hardening review specified for the new route.
+
+Regression test `test_fast_exit_declines_on_plugin_atexit_registration_but_not_on_logging` (probe
+`lifecycle_atexit`): on the module route a plugin's own atexit handler runs and the fast path is then taken
+(no cyclic finalizer); a plugin that imports `logging` during the lint and logs through a buffered `FileHandler`
+gets the fast path with the complete line on disk; the public console function finalizes normally in both cases.
+Passes on 3.11, 3.12, 3.13 and 3.14; the wheels gate's 21-case console witness covers the strict route.

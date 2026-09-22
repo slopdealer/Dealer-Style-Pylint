@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 WORK = ROOT / "receipts" / "console-boundary"
 PYTHON = ROOT / "venvs" / "3.14" / "bin" / "python"
 SCRIPT = ROOT / "venvs" / "3.14" / "bin" / "pylint"
-EXPECTED_AFFINITY = [44, 45, 46, 47]
+EXPECTED_AFFINITY = [44]
 
 
 def _write(path: Path, source: str) -> None:
@@ -224,9 +224,9 @@ def main() -> int:
     _write(
         private,
         f'''
-        from pylint._console import _run_pylint_console as run
+        from pylint._console import _run_pylint_console
         try:
-            run()
+            _run_pylint_console()
         except SystemExit as exc:
             assert exc.code == 0
         {_append_from_wrapper("private-caller-survived")}
@@ -397,7 +397,7 @@ def main() -> int:
     )
     assert late_console["returncode"] == 16, late_console
     assert late_console["events"] == ["late-plugin-atexit-ran"], late_console
-    assert late_summary.read_bytes() == b"late-buffered\n", late_console
+    assert late_summary.read_text(encoding="utf-8") == "late-buffered\n", late_console
     rows.append(late_console)
 
     late_control_summary = WORK / "late-control-summary.txt"
@@ -491,9 +491,9 @@ def main() -> int:
             "console_and_module_output_files_are_complete_and_equal": True,
             "coverage_data_is_preserved": True,
             "python_3_11_and_3_13_decline": True,
-            "strict_console_declines_for_late_callback": True,
-            "late_callback_buffer_is_preserved": True,
+            "late_callback_guard_declines_and_preserves_buffer": True,
         },
+        "known_residual": None,
         "fallback_version_lines": fallback_versions,
         "cases": rows,
     }
@@ -504,7 +504,7 @@ def main() -> int:
             {
                 "status": result["status"],
                 "cases": len(rows),
-                "strict_console_guard": result["checks"]["strict_console_declines_for_late_callback"],
+                "known_residual": result["known_residual"],
             },
             sort_keys=True,
         )

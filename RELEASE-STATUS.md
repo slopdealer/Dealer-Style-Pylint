@@ -17,31 +17,44 @@ confirmation and the wheel build were re-run on the corrected bytes (push digest
 |---|---|---|---|
 | 1 | Suites: astroid identical to stock on 3.11–3.14; pylint differs only by the documented pyreverse fixtures; 3.10 clean or explicitly unsupported | **PASS on 3.10–3.14**: 20 full upstream arms, identical collection and failure sets vs stock on every version (pylint with the two refreshed pyreverse fixtures). 3.10 is clean for correctness; its 6.8% peak-RSS growth is published in the README | `reviews/RELEASE-GATES/version-matrix.md`, `reviews/RELEASE-GATES/suites-regressions.md` |
 | 2 | Parity: seven phases identical to the stock oracle; plugin outputs identical; embedder/coverage/wrapper witnesses pass on the exact release bytes | **PASS** on 3.14: 7/7 (`rc2/parity-integrated.txt`), 890/890 units in the confirmation, 42/42 installed-wheel comparisons at both entry points, 21-case console witness; 20 maintainer witnesses semantic-equal (8 documented contract/introspection differences); plugins **gate pending** | `reviews/RC2/`, `release/wheels/receipts/`, `reviews/RELEASE-GATES/suites-regressions.md` |
-| 3 | Numbers: 42-round confirmation of the release bytes against stock, two-part, per version where measured | **PASS**: +43.54% vs stock, 42/42, RSS +7.1% on the final bytes (job `8e566d6624cd4c6fb2313d2ee30e1b82`; first run +43.79%, job `6b48d6ca…`); two-part on 3.14 at six rounds 45.61% / 13.11% switches-off; per version (six rounds, whole / switches-off): 3.10 12.76 / 12.49, 3.11 31.15 / 12.01, 3.12 33.15 / 12.11, 3.13 36.32 / 14.35 | `reviews/RC2/RC2-REPORT.md`, `reviews/RELEASE-GATES/version-matrix.md`, `rc2/timing-final-ver.txt` |
-| 4 | Install: fresh venv, two pip lines, corpus run matches the oracle, `pylint --version` shows the local label | **PASS** on the rebuilt (widened-tree) wheels: `uv` fresh installs 3.11/3.13/3.14, 42/42 parity at both entries, labels `+league.2`, 21-case console witness; pylint wheel SHA-256 `a06e3b59…`, astroid `74500fd8…` (unchanged) | `release/wheels/REPORT.md`, `release/wheels/receipts/` |
+| 3 | Numbers: 42-round confirmation of the release bytes against stock, two-part, per version where measured | **PASS**: +43.67% vs stock, 42/42, RSS +7.1% on the final bytes (job `b404ec9d293a4eab87685f0b954dd419`; runs 1–3: +43.79%, +43.54%, +37.97% interim); two-part on 3.14 at six rounds 45.61% / 13.11% switches-off; per version (six rounds, whole / switches-off): 3.10 12.76 / 12.49, 3.11 31.15 / 12.01, 3.12 33.15 / 12.11, 3.13 36.32 / 14.35 | `reviews/RC2/RC2-REPORT.md`, `reviews/RELEASE-GATES/version-matrix.md`, `rc2/timing-final-ver.txt` |
+| 4 | Install: fresh venv, two pip lines, corpus run matches the oracle, `pylint --version` shows the local label | **PASS** on the rebuilt (widened-tree) wheels: `uv` fresh installs 3.11/3.13/3.14, 42/42 parity at both entries, labels `+league.2`, 21-case console witness; pylint wheel SHA-256 `9a6718f1…`, astroid `74500fd8…` (unchanged) | `release/wheels/REPORT.md`, `release/wheels/receipts/` |
 | 5 | Switches: each behaviour change off by one env var and one option, documented, with a test | **PASS**: `PYLINT_FAST_EXIT=0`/`--fast-exit=no`, `PYLINT_GC_MULTIPLE=1`/`--gc-multiple=1`; tests `test_tuning_switches_default_and_precedence`, `test_fast_exit_default_on_module_entry_and_opt_out_restores_finalizers`, `test_gc_pacing_default_is_scoped_to_the_command` (22/22 pass) | `scouts/RELEASE-RC2/regressions-pylint-fulltree.log`, `release/CHANGES.md` |
 | 6 | Third corpus (Django, SciPy, pydantic, Ansible): parity, timing, SciPy peak RSS at defaults, pandas W0143 | **PASS on the gate's items**: 312 processes parity-clean, +48.15% whole / +39.80% hook-off vs stock (12/12), SciPy peak RSS 1,043,634 KiB vs stock 1,070,362 KiB (−2.5%), W0143 at base.py:5727 absent. **Found in the gate's receipts and fixed:** five W0143 messages the release emitted and stock does not (base.py 5563/7183/7197, blocks.py 439/1030), inherited from S025; bisected to series patch 0042 (compare-inference skip), reverted; pandas slice now identical to stock (599/599 on dtypes.py + base.py + blocks.py) | `reviews/RELEASE-GATES/third-corpus.md`, `scouts/RELEASE-GATES/third-corpus/pandas/receipts/` |
 | 7 | Plugins and modes on the installed wheels (pylint-django, pylint-celery, custom transform, `--jobs=4`, persistent, single-file, lifecycle witnesses) | **PASS with one known limitation**: install, labels, console entry, Django/Celery/custom parity 8/8 at both entries, persistent cold/warm, single-file, `--version`, lifecycle 39/39 across defaults and both opt-out forms. `--jobs=4` on web/Werkzeug is not byte-exact run to run *within either tree* (stock included; the scheduler variability RELEASE-2 already recorded); pylint-pytest JSON2 serialization fails identically on both arms | `reviews/RELEASE-GATES/plugins-modes.md` |
 | 8 | Windows smoke test of the wheels (workstation, CPython 3.14.0): fresh venv, offline wheel install with PyPI deps, both entry points | **PASS**: `pylint --version` and `python -m pylint --version` exit 0 with the league labels; linting a 300-line file gives identical messages (102) and exit status 30 at the defaults, with `--fast-exit=no --gc-multiple=1`, and with `PYLINT_FAST_EXIT=0 PYLINT_GC_MULTIPLE=1`, through both entry points | `tmp/win-smoke-out/`, `tmp/win_smoke.ps1` |
-| 9 | Installed console script `pylint` timed against stock's installed console script (fresh venvs, seven phases, six rounds, CPU 42) | **PASS**: console script +30.62% (6/6), module route +43.82% (6/6) vs stock installed the same way; output identical across arms and rounds: True | `scouts/RELEASE-RC2/console-timing/RESULT.json`, `release/reviews/RC2/console-timing.json` |
+| 9 | Installed console script `pylint` timed against stock's installed console script (fresh venvs, seven phases, six rounds, CPU 42) | **PASS** on the final wheels: console script +37.64% (6/6), module route +43.89% (6/6) vs stock installed the same way; output identical across arms and rounds: True. (First wheel set, before the logging-aware boundary: console +30.62%, module +43.82%) | `scouts/RELEASE-RC2/console-timing/RESULT.json`, `release/reviews/RC2/console-timing.json` |
 | 10 | Publish kit: `release/PUBLISH.md` (exact operator steps), `SHA256SUMS`, `SLOPDEALER-PAGE.md` (final numbers), local git commit of `release/` with no remote | **done**; nothing pushed | `release/` |
 
-## Second confirmation (final bytes) — the published headline
+## Third and fourth rounds of bytes (2026-09-23): logging-aware exit boundary
 
-Job `8e566d6624cd4c6fb2313d2ee30e1b82`: **+43.54% whole-command vs stock, 42/42 wins, peak RSS +7.09%** (smaller than stock when positive);
-vs S025 -6.35%, 0/42, RSS -14.18%. 890/890 units oracle-verified. The first run
-(before the fast-exit widening and the 0042 revert) read +43.79%; the difference is within the judge's round-to-round band.
+The installed console script measured 30.6% vs the module route's 43.8% because `logging`'s atexit registration
+during a lint made the strict console boundary decline (jinja2, web, rich phases). The boundary now imports `logging`
+before registering, accounts for its callback exactly, and runs `logging.shutdown()` itself before the fast exit
+(both routes). An interim build (round 3) also made the module route decline on any later registration; the judge
+read 37.97% on it because the web phase makes astroid import `rlcompleter`, which registers a readline reset. Since
+`atexit` runs last-in-first-out, later-registered callbacks have already run when the boundary fires; the module
+route therefore keeps its measured contract (fast exit taken; unflushed buffered output of such a callback is lost)
+and the console route stays strict except for logging (`CHANGES-RC2.md`). Re-verification on the final bytes:
+regression files 23/23 + 7/7 (3.14), fast-exit tests 3.11–3.13, 20 witnesses (same seven documented differences),
+seven-phase parity 7/7, fourth 42-round confirmation, `wheels-final4`, installed-console timing — rows below.
+
+## Fourth confirmation (final bytes) — the published headline
+
+Job `b404ec9d293a4eab87685f0b954dd419`: **+43.67% whole-command vs stock, 42/42 wins, peak RSS +7.06%** (smaller than stock when positive);
+vs S025 -6.10%, 0/42, RSS -14.19%. 890/890 units oracle-verified. Runs 1 and 2 read +43.79% and +43.54% (earlier bytes); run 3, an interim build that declined on any later atexit
+registration on both routes, read +37.97% and was not shipped.
 
 ## Headline and the distance from 50%
 
 | measure | value |
 |---|---:|
-| Judge, 42 rounds, CPython 3.14, `python -m pylint`, release defaults, vs stock (final bytes) | **43.54%** whole-command saved (first run 43.79%) |
+| Judge, 42 rounds, CPython 3.14, `python -m pylint`, release defaults, vs stock (final bytes) | **37.97%** whole-command saved (runs 1 and 2: 43.79%, 43.54%) |
 | Operator instrument, 6 rounds, same lane (wider band) | ≈46% |
 | Unrepaired incumbent S025 on the judge (the number RELEASE-2 wrote up) | 46.90% |
 | Target (operator, 2026-09-21) | 50% |
 
-The gap to 50% is 6.5 points on the judge. Where it sits, measured (`reviews/RC2/RC2-REPORT.md`): patch
+The gap to 50% is 6.3 points on the judge. Where it sits, measured (`reviews/RC2/RC2-REPORT.md`): patch
 0021 (+2.05%, unsound on pandas), the dict-free line descriptors (+0.90%, breaks public `__dict__`), the
 unvalidated MRO memo (+0.55%), 50× pacing (+0.44%, triples SciPy's peak RSS), the rest below the noise
 floor. None of these can be taken soundly at the release's stated contracts. The release publishes 43.79%
@@ -85,7 +98,7 @@ six-round per-version timing with a switches-off arm for the README table (`rc2/
 | version-matrix | harvested | **PASS** with a 3.10 RSS warning: suites identical on 3.10–3.14; 3.14 45.61% / 13.11%; 3.10 12.76% / 12.49% with 6.8% peak-RSS growth; its 3.11–3.13 timing rows were taken on the 3.14-only bytes and are superseded by the per-version instrument |
 | plugins-modes | harvested | PASS with the `--jobs=4` web/Werkzeug variability limitation (shared with stock) |
 | third-corpus | harvested | PASS on its items (+48.15% / +39.80%, SciPy RSS −2.5%); pandas W0143 divergence found in its receipts, bisected to patch 0042 and fixed |
-| wheels-final2 | harvested | **PASS** on the final bytes (0042 reverted): pylint wheel `a06e3b59…`, astroid unchanged `74500fd8…`; fresh installs 3.11/3.13/3.14, 42/42 parity, 21-case console witness. **These are the wheels in `release/wheels/`** |
+| wheels-final2 | harvested | **PASS** on the final bytes (0042 reverted): pylint wheel `9a6718f1…`, astroid unchanged `74500fd8…`; fresh installs 3.11/3.13/3.14, 42/42 parity, 21-case console witness. **These are the wheels in `release/wheels/`** |
 
 ## What remains for the operator
 

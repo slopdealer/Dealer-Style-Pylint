@@ -74,19 +74,20 @@ Per-bucket cached provenance verdict (`_bucket_all_bundled`): witnesses equal st
 
 ## Confirmation (judge, promotion mode, 42 rounds, RC2 vs S025 as incumbent, vs stock)
 
-Second confirmation on the final bytes (fast exit 3.11–3.14, series patch 0042 reverted): judge run `8e566d6624cd4c6fb2313d2ee30e1b82`,
-2026-09-22T11:51–12:59 UTC, seven phases, `python -m pylint`, promotion mode (S025 as the incumbent
-arm, fresh stock arm), 42 paired rounds, 890/890 units oracle-verified on every arm, candidate
-compatibility tests passed. Medians: stock 44.414 s / 261.5 MB,
-S025 23.583 s / 212.8 MB, release 25.086 s / 243.0 MB.
+Fourth confirmation, the published one (final bytes: fast exit 3.11–3.14, series patch 0042 reverted, logging-aware exit
+boundary with the module route's later-registration behaviour restored): judge run `b404ec9d293a4eab87685f0b954dd419`, 2026-09-22T18:03–19:11 UTC, seven phases, `python -m pylint`, promotion
+mode (S025 as the incumbent arm, fresh stock arm), 42 paired rounds, 890/890 units oracle-verified on every
+arm, candidate compatibility tests passed. Medians: stock 44.382 s /
+261.5 MB, S025 23.565 s / 212.8 MB, release 25.003 s / 243.1 MB.
 
 | comparison | time saved | runtime wins | peak RSS | judge eligibility |
 |---|---:|---:|---:|---|
-| release vs stock | **+43.54%** | 42/42 | +7.09% (positive = smaller than stock) | would pass every rule |
-| release vs S025 (incumbent) | -6.35% | 0/42 | -14.18% | not a promotion (S025 is the unrepaired 50× tree) |
+| release vs stock | **+43.67%** | 42/42 | +7.06% (positive = smaller than stock) | would pass every rule |
+| release vs S025 (incumbent) | -6.10% | 0/42 | -14.19% | not a promotion (S025 is the unrepaired 50× tree) |
 
-The first confirmation (before the widening and the 0042 revert; job `6b48d6ca47864bce8be270ee55d18a4f`) read +43.79% / 42/42 /
-RSS +6.89% vs stock and −6.18% / 0/42 / RSS −14.44% vs S025.
+Earlier runs on earlier bytes: run 1 (job `6b48d6ca…`, 3.14-only fast exit, with 0042) +43.79% / 42/42 / RSS +6.89%;
+run 2 (job `8e566d66…`, widened, 0042 reverted) +43.54% / 42/42 / RSS +7.09%; run 3 (job `c3d07b58…`, interim build declining on
+any later atexit registration on both routes) +37.97% / 42/42 / RSS +7.02% — the web phase's `rlcompleter` registration cost it the fast exit.
 
 ## Gates on these bytes (2026-09-22/23) and the pandas W0143 divergence
 
@@ -110,3 +111,24 @@ Installed wheels in fresh venvs (stock installed from the pinned upstream trees)
 |---|---:|---:|---:|---:|---:|
 | `pylint` console script | 42.656 s | 29.603 s | **30.62%** | 6/6 | +6.8% smaller |
 | `python -m pylint` | 42.678 s | 23.986 s | **43.82%** | 6/6 | +7.0% smaller |
+
+## Console-script gap closed: logging-aware exit boundary (2026-09-23)
+
+The first installed-wheel timing gave the console script 30.6% vs the module route's 43.8% (`console-timing.json`,
+first run). Bisected per phase and by witness to `logging`'s atexit registration during the lint (jinja2, web,
+rich): the strict console boundary declined on any later registration. Fixed on both routes as described in
+`CHANGES-RC2.md` (eager, accounted `logging` import; explicit `logging.shutdown()` before the fast exit; later
+registrations decline everywhere). Re-verified: regression files 23/23 + 7/7 on 3.14, fast-exit tests on
+3.11–3.13; witnesses, parity, installed-console timing, wheels and the 42-round confirmation re-run on these bytes
+(results below when in).
+
+## Installed console script vs stock, final wheels (fresh venvs, 2026-09-23)
+
+Installed wheels in fresh venvs (stock installed from the pinned upstream trees), six paired seven-phase rounds, CPU 42, output identical across all four arms and every round: yes
+
+| entry point (installed) | stock median | league median | saved | wins | peak RSS vs stock |
+|---|---:|---:|---:|---:|---:|
+| `pylint` console script | 42.639 s | 26.588 s | **37.64%** | 6/6 | +6.8% smaller |
+| `python -m pylint` | 42.735 s | 23.971 s | **43.89%** | 6/6 | +6.8% smaller |
+
+First wheel set (before the logging-aware boundary): console +30.62%, module +43.82%.

@@ -1,0 +1,39 @@
+{
+ "comparisons": {
+  "candidate_vs_incumbent": {
+   "time_saved_pct": -6.102615054813098,
+   "runtime_wins": 0,
+   "rounds": 42,
+   "rss_saved_pct": -14.191676793401541
+  },
+  "candidate_vs_stock": {
+   "time_saved_pct": 43.66957516003646,
+   "runtime_wins": 42,
+   "rounds": 42,
+   "rss_saved_pct": 7.055035115378167
+  }
+ },
+ "correctness": {
+  "all_arms_matched_parent_stock_oracle": true,
+  "verified_units": 890,
+  "total_units": 890,
+  "candidate_compatibility_tests_passed": true
+ },
+ "arms": {
+  "candidate": {
+   "median_s": 25.003,
+   "median_rss_mb": 243.1
+  },
+  "incumbent": {
+   "median_s": 23.565,
+   "median_rss_mb": 212.8
+  },
+  "stock": {
+   "median_s": 44.382,
+   "median_rss_mb": 261.5
+  }
+ },
+ "started": "2026-09-22T18:03:40.072407+00:00",
+ "completed": "2026-09-22T19:11:23.253988+00:00",
+ "job": "b404ec9d293a4eab87685f0b954dd419"
+}

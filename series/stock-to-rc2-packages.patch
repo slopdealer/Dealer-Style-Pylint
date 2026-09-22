@@ -33844,8 +33844,8 @@ diff -ruN -x __pycache__ -x '*.pyc' /opt/zkgolf/corpus/Leagues/fireworks-deepsee
 -Find issue specifically related to type annotations.
 diff -ruN -x __pycache__ -x '*.pyc' /opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/upstream/pylint/pylint/_fast_exit.py /opt/zkgolf/corpus/Leagues/scouts/RELEASE-RC2/tree-final/pylint/pylint/_fast_exit.py
 --- a/pylint/pylint/_fast_exit.py	1970-01-01 01:00:00.000000000 +0100
-+++ b/pylint/pylint/_fast_exit.py	2026-09-22 10:44:02.002174615 +0200
-@@ -0,0 +1,182 @@
++++ b/pylint/pylint/_fast_exit.py	2026-09-22 20:00:43.884609222 +0200
+@@ -0,0 +1,212 @@
 +# Licensed under the GPL: https://www.gnu.org/licenses/old-licenses/gpl-2.0.html
 +# For details: https://github.com/pylint-dev/pylint/blob/main/LICENSE
 +# Copyright (c) https://github.com/pylint-dev/pylint/blob/main/CONTRIBUTORS.txt
@@ -33891,6 +33891,7 @@ diff -ruN -x __pycache__ -x '*.pyc' /opt/zkgolf/corpus/Leagues/fireworks-deepsee
 +
 +    __slots__ = (
 +        "_callback_count_at_registration",
++        "_logging_owned",
 +        "_main_namespace",
 +        "_output_closer_seen",
 +        "_preexisting_callbacks",
@@ -33915,6 +33916,7 @@ diff -ruN -x __pycache__ -x '*.pyc' /opt/zkgolf/corpus/Leagues/fireworks-deepsee
 +        self._strict = strict
 +        self._thread_seen = False
 +        self._callback_count_at_registration = -1
++        self._logging_owned = False
 +
 +        # The shortcut is measured on CPython 3.11-3.14 (release version matrix). Other runtimes
 +        # and an explicit opt-out retain ordinary finalization without registering a callback.
@@ -33939,6 +33941,21 @@ diff -ruN -x __pycache__ -x '*.pyc' /opt/zkgolf/corpus/Leagues/fireworks-deepsee
 +        # wrapper keeps both its finalization and its status.
 +        if not strict and not _launched_by_interpreter():
 +            return
++        # A callback registered before the boundary is another owner (the ``coverage run`` shape):
++        # decline on both routes. The one exception is accounted for exactly: ``logging`` registers
++        # ``logging.shutdown`` when it is first imported, and almost every real project makes
++        # astroid import it during a lint. Import it here, while the count is known to be zero, so
++        # that the only callback registered between the two reads is logging's own; the boundary
++        # then runs ``logging.shutdown()`` itself before exiting (below). Any other registration,
++        # before or after ours, keeps ordinary finalization.
++        if self._preexisting_callbacks != 0:
++            return
++        import logging  # noqa: F401  # pylint: disable=import-outside-toplevel
++
++        logging_callbacks = _callback_count() - self._preexisting_callbacks
++        if logging_callbacks not in (0, 1):
++            return
++        self._logging_owned = logging_callbacks == 1
 +        atexit.register(self._exit_without_finalizing)
 +        self._callback_count_at_registration = _callback_count()
 +        self._registered = True
@@ -33983,10 +34000,15 @@ diff -ruN -x __pycache__ -x '*.pyc' /opt/zkgolf/corpus/Leagues/fireworks-deepsee
 +        # registration, but retaining this check keeps the invariant local.
 +        if self._preexisting_callbacks != 0:
 +            return
++        # ``atexit`` runs callbacks last-in-first-out, so every callback registered after this
++        # boundary has already run by the time this handler executes; only callbacks registered
++        # before it (declined above) would run after us. What a later callback can still lose to
++        # ``os._exit`` is output it left in an unflushed buffered file, which ordinary interpreter
++        # finalization would flush. The module route accepts that residual and states it (its
++        # measured contract since S024: flush what you write in an exit callback); the installed
++        # console route is stricter and declines on any change of the CPython counter, except
++        # ``logging``'s own callback, which was imported and counted at registration.
 +        if self._strict:
-+            # A callback registered during lint may itself have run already but left buffered
-+            # output for ordinary interpreter finalization. The CPython counter is cumulative on
-+            # the measured runtime, so any change conservatively declines the terminal shortcut.
 +            if _callback_count() != self._callback_count_at_registration:
 +                return
 +            # File/report closers are executed on the Run path. The strict console route still
@@ -33996,6 +34018,14 @@ diff -ruN -x __pycache__ -x '*.pyc' /opt/zkgolf/corpus/Leagues/fireworks-deepsee
 +                return
 +        if self._thread_seen or threading.active_count() != 1:
 +            return
++        if self._logging_owned:
++            # Do what the skipped ``logging.shutdown`` callback would have done: flush and close
++            # every handler, so buffered log output is not lost. ``shutdown`` swallows handler
++            # errors itself; anything else is a reason to keep ordinary finalization.
++            try:
++                sys.modules["logging"].shutdown()
++            except Exception:  # pylint: disable=broad-exception-caught
++                return
 +
 +        for name in ("stdout", "stderr"):
 +            stream = getattr(sys, name, None)
@@ -37377,8 +37407,8 @@ diff -ruN -x __pycache__ -x '*.pyc' /opt/zkgolf/corpus/Leagues/fireworks-deepsee
 +"""Focused release-candidate regression tests and subprocess witnesses."""
 diff -ruN -x __pycache__ -x '*.pyc' /opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/upstream/pylint/tests/release_rc/probe.py /opt/zkgolf/corpus/Leagues/scouts/RELEASE-RC2/tree-final/pylint/tests/release_rc/probe.py
 --- a/pylint/tests/release_rc/probe.py	1970-01-01 01:00:00.000000000 +0100
-+++ b/pylint/tests/release_rc/probe.py	2026-09-22 10:45:18.395415782 +0200
-@@ -0,0 +1,809 @@
++++ b/pylint/tests/release_rc/probe.py	2026-09-22 18:43:14.791961431 +0200
+@@ -0,0 +1,895 @@
 +from __future__ import annotations
 +
 +import gc
@@ -38144,6 +38174,92 @@ diff -ruN -x __pycache__ -x '*.pyc' /opt/zkgolf/corpus/Leagues/fireworks-deepsee
 +    }
 +
 +
++def lifecycle_atexit() -> dict:
++    """Later atexit registrations: a plugin's own handler must decline the fast path on the module
++    route; ``logging`` imported during lint must not, and its buffered handler output must survive."""
++    work = Path(tempfile.mkdtemp(prefix="lifecycle-atexit-", dir=TMP_ROOT))
++    target = work / "target.py"
++    target.write_text("bad_name = 1\n", encoding="utf-8")
++    (work / "atexit_plugin.py").write_text(
++        textwrap.dedent(
++            '''
++            import atexit, gc, os
++            from pylint.checkers import BaseChecker
++            MARK = os.environ["SEMANTIC_FINALIZER_MARK"]
++            def _write(tag, _open=os.open, _w=os.write, _close=os.close, _mark=MARK,
++                       _flags=os.O_WRONLY | os.O_CREAT | os.O_APPEND):
++                fd = _open(_mark, _flags, 0o644); _w(fd, tag); _close(fd)
++            class Finalizer:
++                def __init__(self): self.loop = self
++                def __del__(self, _write=_write): _write(b"finalized\\n")
++            class Checker(BaseChecker):
++                name = "semantic-atexit"
++                msgs = {"W9902": ("probe", "atexit-probe", "probe")}
++                def close(self):
++                    atexit.register(_write, b"atexit-ran\\n")
++                    gc.disable()
++                    Finalizer()
++            def register(linter): linter.register_checker(Checker(linter))
++            '''
++        ),
++        encoding="utf-8",
++    )
++    (work / "logging_plugin.py").write_text(
++        textwrap.dedent(
++            '''
++            import gc, os
++            from pylint.checkers import BaseChecker
++            MARK = os.environ["SEMANTIC_FINALIZER_MARK"]
++            class Finalizer:
++                def __init__(self): self.loop = self
++                def __del__(self, _open=os.open, _w=os.write, _close=os.close, _mark=MARK,
++                            _flags=os.O_WRONLY | os.O_CREAT | os.O_APPEND):
++                    fd = _open(_mark, _flags, 0o644); _w(fd, b"finalized\\n"); _close(fd)
++            class Checker(BaseChecker):
++                name = "semantic-logging"
++                msgs = {"W9903": ("probe", "logging-probe", "probe")}
++                def close(self):
++                    import logging  # a first import during the lint registers logging.shutdown
++                    handler = logging.FileHandler(os.environ["SEMANTIC_LOG_FILE"], encoding="utf-8")
++                    log = logging.getLogger("semantic-logging"); log.addHandler(handler); log.setLevel(logging.INFO)
++                    log.info("buffered line %s", "x" * 64)
++                    gc.disable()
++                    Finalizer()
++            def register(linter): linter.register_checker(Checker(linter))
++            '''
++        ),
++        encoding="utf-8",
++    )
++    env = dict(os.environ)
++    env["PYTHONPATH"] = os.pathsep.join((str(work), env.get("PYTHONPATH", "")))
++    env["PYTHONDONTWRITEBYTECODE"] = "1"
++    env.pop("PYLINT_FAST_EXIT", None)
++    out = {}
++    routes = (
++        ("module", [sys.executable, "-m", "pylint"]),
++        ("console_function", [sys.executable, "-c", "from pylint import run_pylint; run_pylint()"]),
++    )
++    for route, prefix in routes:
++        for plugin in ("atexit_plugin", "logging_plugin"):
++            marker = work / f"{route}-{plugin}.mark"
++            logfile = work / f"{route}-{plugin}.log"
++            child_env = dict(env, SEMANTIC_FINALIZER_MARK=str(marker), SEMANTIC_LOG_FILE=str(logfile))
++            completed = subprocess.run(
++                [*prefix, "--disable=all", f"--enable={plugin.replace('_plugin', '-probe')}", f"--load-plugins={plugin}", "--score=n", "--reports=n", str(target)],
++                env=child_env,
++                text=True,
++                capture_output=True,
++                timeout=60,
++            )
++            out[f"{route}/{plugin}"] = {
++                "rc": completed.returncode,
++                "events": sorted(marker.read_text().split()) if marker.exists() else [],
++                "log_complete": logfile.exists() and "buffered line" in logfile.read_text(encoding="utf-8"),
++                "stderr_tail": completed.stderr.splitlines()[-2:],
++            }
++    return out
++
++
 +CASES = {
 +    "mro_mutation": mro_mutation,
 +    "exception_instance_memo": exception_instance_memo,
@@ -38190,8 +38306,8 @@ diff -ruN -x __pycache__ -x '*.pyc' /opt/zkgolf/corpus/Leagues/fireworks-deepsee
 +    raise SystemExit(main())
 diff -ruN -x __pycache__ -x '*.pyc' /opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/upstream/pylint/tests/release_rc/test_release_rc_regressions.py /opt/zkgolf/corpus/Leagues/scouts/RELEASE-RC2/tree-final/pylint/tests/release_rc/test_release_rc_regressions.py
 --- a/pylint/tests/release_rc/test_release_rc_regressions.py	1970-01-01 01:00:00.000000000 +0100
-+++ b/pylint/tests/release_rc/test_release_rc_regressions.py	2026-09-22 09:47:38.060200214 +0200
-@@ -0,0 +1,302 @@
++++ b/pylint/tests/release_rc/test_release_rc_regressions.py	2026-09-22 20:00:43.885586500 +0200
+@@ -0,0 +1,320 @@
 +"""Adversarial release-candidate checks retained alongside the package source.
 +
 +The companion ``probe.py`` is intentionally usable from a subprocess harness:
@@ -38397,6 +38513,24 @@ diff -ruN -x __pycache__ -x '*.pyc' /opt/zkgolf/corpus/Leagues/fireworks-deepsee
 +    opt_out = probe.lifecycle(extra_env={"PYLINT_FAST_EXIT": "0"})
 +    assert opt_out["python_m_pylint"]["finalizer_events"] == ["finalized"]
 +    assert opt_out["run_pylint_console_function"]["finalizer_events"] == ["finalized"]
++
++
++def test_fast_exit_declines_on_plugin_atexit_registration_but_not_on_logging() -> None:
++    outcome = probe.lifecycle_atexit()
++    # A plugin registering its own atexit handler during the lint: atexit is last-in-first-out,
++    # so the handler runs before the boundary's own; the module route then takes the fast path
++    # (its stated contract: what a later callback leaves in an unflushed buffered file is lost;
++    # the cyclic finalizer is not run).
++    assert outcome["module/atexit_plugin"]["events"] == ["atexit-ran"]
++    # logging imported during the lint does not decline the fast path (its shutdown callback is
++    # accounted for at registration and executed by the boundary), the cyclic finalizer is not run,
++    # and the handler's buffered output is complete on disk.
++    assert outcome["module/logging_plugin"]["events"] == []
++    assert outcome["module/logging_plugin"]["log_complete"] is True
++    # The public console function never arms the boundary: everything finalizes normally.
++    assert outcome["console_function/atexit_plugin"]["events"] == ["atexit-ran", "finalized"]
++    assert outcome["console_function/logging_plugin"]["events"] == ["finalized"]
++    assert outcome["console_function/logging_plugin"]["log_complete"] is True
 +
 +
 +def test_output_files_both_entry_points_and_reporter_swap() -> None:
