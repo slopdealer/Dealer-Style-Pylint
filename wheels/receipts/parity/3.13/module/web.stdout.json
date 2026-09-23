@@ -15903,7 +15903,7 @@
         {
             "type": "refactor",
             "symbol": "duplicate-code",
-            "message": "Similar lines in 2 files\n==urllib3.contrib.emscripten.response:[106:129]\n==urllib3.response:[730:754]\n            try:\n                # RFC 7230 section 3.3.2 specifies multiple content lengths can\n                # be sent in a single Content-Length header\n                # (e.g. Content-Length: 42, 42). This line ensures the values\n                # are all valid ints and that as long as the `set` length is 1,\n                # all values are the same. Otherwise, the header is invalid.\n                lengths = {int(val) for val in content_length.split(\",\")}\n                if len(lengths) > 1:\n                    raise InvalidHeader(\n                        \"Content-Length contained multiple \"\n                        \"unmatching values (%s)\" % content_length\n                    )\n                length = lengths.pop()\n            except ValueError:\n                length = None\n            else:\n                if length < 0:\n                    length = None\n\n        else:  # if content_length is None\n            length = None\n\n        # Convert status to int for comparison\n        # In some cases, httplib returns a status of \"_UNKNOWN\"",
+            "message": "Similar lines in 2 files\n==urllib3.contrib.emscripten.response:[106:129]\n==urllib3.response:[730:754]\n            try:\n                # RFC 7230 section 3.3.2 specifies multiple content lengths can\n                # be sent in a single Content-Length header\n                # (e.g. Content-Length: 42, 42). This line ensures the values\n                # are all valid ints and that as long as the `set` length is 1,\n                # all values are the same. Otherwise, the header is invalid.\n                lengths = {int(val) for val in content_length.split(\",\")}\n                if len(lengths) > 1:\n                    raise InvalidHeader(\n                        \"Content-Length contained multiple \"\n                        \"unmatching values (%s)\" % content_length\n                    )\n                length = lengths.pop()\n            except ValueError:\n                length = None\n            else:\n                if length < 0:\n                    length = None\n\n        else:  # if content_length is None\n            length = None\n\n        # Check for responses that shouldn't include a body",
             "messageId": "R0801",
             "confidence": "UNDEFINED",
             "module": "urllib3.util.ssl_",
@@ -15918,7 +15918,7 @@
         {
             "type": "refactor",
             "symbol": "duplicate-code",
-            "message": "Similar lines in 2 files\n==urllib3.connection:[653:668]\n==urllib3.contrib.emscripten.connection:[216:230]\n        self.key_file = key_file\n        self.cert_file = cert_file\n        self.key_password = key_password\n        self.ssl_context = ssl_context\n        self.server_hostname = server_hostname\n        self.assert_hostname = assert_hostname\n        self.assert_fingerprint = assert_fingerprint\n        self.ssl_version = ssl_version\n        self.ssl_minimum_version = ssl_minimum_version\n        self.ssl_maximum_version = ssl_maximum_version\n        self.ca_certs = ca_certs and os.path.expanduser(ca_certs)\n        self.ca_cert_dir = ca_cert_dir and os.path.expanduser(ca_cert_dir)\n        self.ca_cert_data = ca_cert_data\n",
+            "message": "Similar lines in 2 files\n==urllib3.connection:[653:668]\n==urllib3.contrib.emscripten.connection:[216:230]\n        self.key_file = key_file\n        self.cert_file = cert_file\n        self.key_password = key_password\n        self.ssl_context = ssl_context\n        self.server_hostname = server_hostname\n        self.assert_hostname = assert_hostname\n        self.assert_fingerprint = assert_fingerprint\n        self.ssl_version = ssl_version\n        self.ssl_minimum_version = ssl_minimum_version\n        self.ssl_maximum_version = ssl_maximum_version\n        self.ca_certs = ca_certs and os.path.expanduser(ca_certs)\n        self.ca_cert_dir = ca_cert_dir and os.path.expanduser(ca_cert_dir)\n        self.ca_cert_data = ca_cert_data\n\n        # cert_reqs depends on ssl_context so calculate last.",
             "messageId": "R0801",
             "confidence": "UNDEFINED",
             "module": "urllib3.util.ssl_",
@@ -15933,7 +15933,7 @@
         {
             "type": "refactor",
             "symbol": "duplicate-code",
-            "message": "Similar lines in 2 files\n==urllib3.connection:[642:653]\n==urllib3.contrib.emscripten.connection:[204:214]\n        super().__init__(\n            host,\n            port=port,\n            timeout=timeout,\n            source_address=source_address,\n            blocksize=blocksize,\n            socket_options=socket_options,\n            proxy=proxy,\n            proxy_config=proxy_config,\n        )\n",
+            "message": "Similar lines in 2 files\n==urllib3.connection:[642:653]\n==urllib3.contrib.emscripten.connection:[204:214]\n        super().__init__(\n            host,\n            port=port,\n            timeout=timeout,\n            source_address=source_address,\n            blocksize=blocksize,\n            socket_options=socket_options,\n            proxy=proxy,\n            proxy_config=proxy_config,\n        )",
             "messageId": "R0801",
             "confidence": "UNDEFINED",
             "module": "urllib3.util.ssl_",
@@ -15948,7 +15948,7 @@
         {
             "type": "refactor",
             "symbol": "duplicate-code",
-            "message": "Similar lines in 2 files\n==requests.adapters:[642:647]\n==requests.sessions:[266:271]\n                    stream=stream,\n                    timeout=timeout,\n                    verify=verify,\n                    cert=cert,\n                    proxies=proxies,",
+            "message": "Similar lines in 2 files\n==requests.adapters:[642:647]\n==requests.sessions:[266:271]\n            stream=stream,\n            timeout=timeout,\n            verify=verify,\n            cert=cert,\n            proxies=proxies,",
             "messageId": "R0801",
             "confidence": "UNDEFINED",
             "module": "urllib3.util.ssl_",
@@ -15978,7 +15978,7 @@
         {
             "type": "refactor",
             "symbol": "duplicate-code",
-            "message": "Similar lines in 2 files\n==urllib3.connection:[209:216]\n==urllib3.contrib.socks:[146:153]\n                ) from e\n\n        except OSError as e:  # Defensive: PySocks should catch all these.\n            raise NewConnectionError(\n                self, f\"Failed to establish a new connection: {e}\"\n            ) from e\n",
+            "message": "Similar lines in 2 files\n==urllib3.connection:[209:216]\n==urllib3.contrib.socks:[146:153]\n            ) from e\n\n        except OSError as e:\n            raise NewConnectionError(\n                self, f\"Failed to establish a new connection: {e}\"\n            ) from e\n",
             "messageId": "R0801",
             "confidence": "UNDEFINED",
             "module": "urllib3.util.ssl_",
@@ -16023,7 +16023,7 @@
         {
             "type": "refactor",
             "symbol": "duplicate-code",
-            "message": "Similar lines in 2 files\n==urllib3._base_connection:[43:50]\n==urllib3.contrib.emscripten.connection:[32:39]\n    blocksize: int\n    source_address: tuple[str, int] | None\n    socket_options: _TYPE_SOCKET_OPTIONS | None\n\n    proxy: Url | None\n    proxy_config: ProxyConfig | None\n",
+            "message": "Similar lines in 2 files\n==urllib3._base_connection:[43:50]\n==urllib3.contrib.emscripten.connection:[32:39]\n        blocksize: int\n        source_address: tuple[str, int] | None\n        socket_options: _TYPE_SOCKET_OPTIONS | None\n\n        proxy: Url | None\n        proxy_config: ProxyConfig | None\n",
             "messageId": "R0801",
             "confidence": "UNDEFINED",
             "module": "urllib3.util.ssl_",

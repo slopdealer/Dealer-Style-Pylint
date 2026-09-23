@@ -1,3 +1,23 @@
+# Release status — V3 (`+league.3`, written 2026-09-24) — the published release
+
+Release bytes: box `scouts/RELEASE-RC2/tree-v3` = local `rc3/tree` (push digest `981837f692ddfb79`) = RC2 final
+bytes + `series/0061-v3-dependency-build-diet.patch` (lazy dependency bodies, generated-source templates, index-scan
+respelling; contracts in `CHANGES.md` Part 3). Operator decision 2026-09-23: "do final checks then ship to
+slopdealer website and github".
+
+| # | Check on the V3 bytes | Outcome | Receipt |
+|---|---|---|---|
+| 1 | 42-round judge confirmation vs stock, RC2 as incumbent arm | **PASS**: 48.34% vs stock, 42/42, peak RSS −20.3%; vs RC2 +6.61%, 42/42, RSS −14.2%; 890/890 oracle units | `reviews/RELEASE-GATES-V3/confirmation-v3.json` (job `3d25440d3ef941ee8f881f2039be8603`) |
+| 2 | Wheels: build twice, console entry, find-links, fresh installs 3.11/3.13/3.14, 42/42 installed parity, 21-case console witness | **PASS**; byte-reproducible; astroid `13c1050e…`, pylint `55d6c009…` | `reviews/RELEASE-GATES-V3/wheels-v3/`, `wheels/receipts/` |
+| 3 | Version matrix 3.10–3.14: full suites differential + six-round timing, defaults and switches off | **PASS**: suites clean on all five; 20.55 / 38.48 / 41.28 / 45.13 / 47.97% whole, 20.47 / 26.98 / 29.06 / 30.66 / 27.65% switches off; peak RSS 17–22% below stock on every version (3.10 caveat gone) | `reviews/RELEASE-GATES-V3/version-matrix-v3/` |
+| 4 | Suites + regressions (3.14) + 20 semantic witnesses | **PASS**: astroid 2,250 / pylint 2,229 identical collection and outcomes (two documented pyreverse fixtures); release regressions 30/30; witnesses 40/40 runs, 15 field differences all stated contracts or temp paths | `reviews/RELEASE-GATES-V3/suites-regressions-v3/` |
+| 5 | Plugins and modes on the installed wheels | **PASS** after one harness artifact resolved: django/celery/custom 8/8 both entries, persistent 48+48, single-file, lifecycle 39/39, switches restore stock; Django `--jobs=4` identical to stock once the gate's release arm no longer had an extra PyYAML directory on its path | `reviews/RELEASE-GATES-V3/plugins-modes-v3b/` incl. `django-jobs4-resolution.md` |
+| 6 | Third corpus (Django, SciPy, pydantic, Ansible) + pandas | **PASS**: 312 processes parity-clean; 57.2% whole / 50.8% hook-off vs stock, 12/12; SciPy peak RSS −11.8%; pandas slice identical (500 messages) | `reviews/RELEASE-GATES-V3/third-corpus-v3/` |
+| 7 | Installed console script vs stock's installed console script, six rounds | **PASS**: console script 43.09% (6/6), `python -m pylint` 47.66% (6/6) vs stock installed the same way; peak RSS ~20% smaller; output identical across all four arms and every round (RC2 wheels: console 37.64%) | `reviews/RELEASE-GATES-V3/console-timing-v3.json` |
+| 8 | Seven-phase parity, 20 witnesses, S024 lazy witnesses, upstream suites on the mechanism trees | **PASS** (per mechanism, before stacking) | `reviews/V3/*-RECOVERY.md` |
+
+---
+
 # Release status — RC2 (written 2026-09-22, updated as gates land)
 
 Release bytes: `scouts/RELEASE-RC2/tree-final` = `scouts/RELEASE-RC2/tree` (local `rc2/tree`; = the RC2 tree with fast exit

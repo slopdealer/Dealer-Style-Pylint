@@ -20313,7 +20313,7 @@
         {
             "type": "refactor",
             "symbol": "duplicate-code",
-            "message": "Similar lines in 2 files\n==rich.console:[1778:1784]\n==rich.json:[88:94]\n                ensure_ascii=ensure_ascii,\n                check_circular=check_circular,\n                allow_nan=allow_nan,\n                default=default,\n                sort_keys=sort_keys,\n            )",
+            "message": "Similar lines in 2 files\n==rich.console:[1778:1784]\n==rich.json:[88:94]\n            ensure_ascii=ensure_ascii,\n            check_circular=check_circular,\n            allow_nan=allow_nan,\n            default=default,\n            sort_keys=sort_keys,\n        )",
             "messageId": "R0801",
             "confidence": "UNDEFINED",
             "module": "rich.spinner",

@@ -25,3 +25,12 @@ Both repair patches are plain `diff -ruN` output with `a/`/`b/` prefixes (`patch
 
 Note (2026-09-23): the released bytes revert series patch 0042 (compare-inference skip) — see `0060-rc2-sound-recovery.patch`
 and CHANGES.md; a maintainer importing the series should drop 0042.
+
+## V3 on top of RC2 (added 2026-09-23)
+
+- `0061-v3-dependency-build-diet.patch` — the V3 release bytes: lazy function bodies for dependency
+  (non-target) modules, generated-source templates, and the index-scan respelling (contracts in
+  `../CHANGES.md`, V3 section). Applies on top of 0060 (`patch -p1`).
+- `stock-to-v3-packages.patch` — one package-only unified diff from pinned stock to the V3 released bytes
+  (`astroid/astroid`, `pylint/pylint`, `pylint/tests/release_rc`), a/ b/ prefixes. Supersedes
+  `stock-to-rc2-packages.patch` for checking the released tree.

@@ -1,0 +1,15 @@
+Third-corpus V3 gate: PASS.
+
+Parity passed first: 24 preflight + 288 timed processes across Django, SciPy, pydantic and Ansible matched STOCK’s normalized JSON2 output and exit status. Twelve balanced rounds completed on `python -m pylint` with BASE defaults and a same-bytes hook-off arm.
+
+Final summed medians:
+- BASE whole saves 57.1754% vs STOCK, 12/12 wins; 8.4092% vs S025, 12/12.
+- BASE hook-off saves 50.8251% vs STOCK, 12/12; 12.8133% vs S025, 12/12.
+
+Per-package whole savings vs STOCK: Django 46.1026% (12/12), SciPy 60.7723% (12/12), pydantic 40.9111% (12/12), Ansible 38.9542% (12/12). Whole vs S025: -3.6243%, +12.1451%, -4.9969%, -5.5197% respectively; those are reported regressions, not hidden.
+
+SciPy default peak RSS passes: BASE median 943,746 KiB vs STOCK 1,070,516 KiB, 11.8488% lower. Hook-off BASE is 939,164 KiB vs hook-off STOCK 1,070,604 KiB.
+
+Pandas focused slice: STOCK and V3 BASE are normalized-identical at 500 messages. BASE has no W0143 at `indexes/base.py:5727` and no C0117 at `dtypes.py:1886`; S025 has both and 505 messages. This confirms the V3 fix.
+
+Receipts: `runs.json`, `summary.json`, `analysis.json`, `receipts/`, and `pandas/focused-summary.json` under this scratch directory. No external writes or uploads.

@@ -9,8 +9,8 @@
   },
   "counts": {
     "installed_stock_comparisons": 42,
-    "raw_json_different_but_canonical_equal": 25,
-    "raw_json_equal_to_stock": 17,
+    "raw_json_different_but_canonical_equal": 24,
+    "raw_json_equal_to_stock": 18,
     "raw_process_outputs": 63
   },
   "status": "pass",
@@ -27,7 +27,7 @@
           "module": {
             "all_message_fields_equal_after_r0801_rule": true,
             "exit_code_equal": true,
-            "raw_json_equal": false,
+            "raw_json_equal": true,
             "statistics_equal": true
           }
         },
@@ -155,7 +155,7 @@
           "module": {
             "all_message_fields_equal_after_r0801_rule": true,
             "exit_code_equal": true,
-            "raw_json_equal": true,
+            "raw_json_equal": false,
             "statistics_equal": true
           }
         },
@@ -185,7 +185,7 @@
           "console": {
             "all_message_fields_equal_after_r0801_rule": true,
             "exit_code_equal": true,
-            "raw_json_equal": false,
+            "raw_json_equal": true,
             "statistics_equal": true
           },
           "module": {
@@ -283,7 +283,7 @@
           "module": {
             "all_message_fields_equal_after_r0801_rule": true,
             "exit_code_equal": true,
-            "raw_json_equal": false,
+            "raw_json_equal": true,
             "statistics_equal": true
           }
         },
@@ -313,7 +313,7 @@
           "console": {
             "all_message_fields_equal_after_r0801_rule": true,
             "exit_code_equal": true,
-            "raw_json_equal": false,
+            "raw_json_equal": true,
             "statistics_equal": true
           },
           "module": {
@@ -331,13 +331,13 @@
           "console": {
             "all_message_fields_equal_after_r0801_rule": true,
             "exit_code_equal": true,
-            "raw_json_equal": true,
+            "raw_json_equal": false,
             "statistics_equal": true
           },
           "module": {
             "all_message_fields_equal_after_r0801_rule": true,
             "exit_code_equal": true,
-            "raw_json_equal": true,
+            "raw_json_equal": false,
             "statistics_equal": true
           }
         },

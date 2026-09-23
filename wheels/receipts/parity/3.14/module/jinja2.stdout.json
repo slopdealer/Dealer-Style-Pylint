@@ -9453,7 +9453,7 @@
         {
             "type": "refactor",
             "symbol": "duplicate-code",
-            "message": "Similar lines in 2 files\n==jinja2.nodes:[22:27]\n==jinja2.sandbox:[195:200]\n    \"*\": operator.mul,\n    \"/\": operator.truediv,\n    \"//\": operator.floordiv,\n    \"**\": operator.pow,\n    \"%\": operator.mod,",
+            "message": "Similar lines in 2 files\n==jinja2.nodes:[22:27]\n==jinja2.sandbox:[195:200]\n        \"*\": operator.mul,\n        \"/\": operator.truediv,\n        \"//\": operator.floordiv,\n        \"**\": operator.pow,\n        \"%\": operator.mod,",
             "messageId": "R0801",
             "confidence": "UNDEFINED",
             "module": "jinja2.visitor",

@@ -1,0 +1,11 @@
+PASS — V3 suites/regressions gate, CPython 3.14, taskset 56-59.
+
+Astroid BASE/STOCK: identical normalized collection/outcomes, 2,250 each; 2,145 passed, 1 common pkg_resources failure, 89 skipped, 15 xfailed, 35 subtests passed.
+
+Pylint: identical normalized collection, 2,229 each. Upstream-only differential has seven common failures and exactly two documented BASE-only pyreverse fixture failures: colorized and custom_colors. Focused release controls were removed only for this upstream failure-list view; their STOCK-only failures are expected because STOCK lacks release defaults.
+
+Release regressions: 30/30 pass on corrected scratch BASE bytes (7 astroid + 23 pylint). A direct package-only diagnostic was 22/23 because BASE intentionally lacks an upstream fixture; the accepted harness restores it byte-for-byte from STOCK.
+
+Semantic witnesses: 20 cases × 2 arms = 40/40 rc=0/ok. Fifteen field differences are fully listed: 13 stated RC/RC2 contracts (MRO/chain introspection, path headroom, filesystem epochs, 10x GC, fast-exit finalization) and 2 temporary-path receipt artifacts; 0 unclassified differences.
+
+Receipts: summary.json; results/suites/; results/regressions/; results/semantic/; REPORT.md. Nothing outside scratch was written.

@@ -14,8 +14,8 @@
   "wheels": [
     {
       "entry_points": null,
-      "filename": "astroid-4.4.0.dev0+league.2-py3-none-any.whl",
-      "member_count": 103,
+      "filename": "astroid-4.4.0.dev0+league.3-py3-none-any.whl",
+      "member_count": 105,
       "name": "astroid",
       "package_data": [],
       "record_hashes_and_sizes": "ok",
@@ -23,19 +23,19 @@
         "typing-extensions>=4; python_version < \"3.11\""
       ],
       "requires_python": ">=3.10.0",
-      "sha256": "74500fd8a370a9efa330ad848a686c9bc728a12020a962239c29c309c3749e75",
-      "size_bytes": 318538,
-      "source_python_files": 97,
+      "sha256": "13c1050e907523251204af121ed2ed14ae1142b251024bd6fc74e6c07ae5bdd3",
+      "size_bytes": 334092,
+      "source_python_files": 99,
       "source_python_identity": "exact",
-      "uncompressed_bytes": 1236220,
+      "uncompressed_bytes": 1280414,
       "upstream_extension_rst_in_wheel": [],
-      "version": "4.4.0.dev0+league.2",
+      "version": "4.4.0.dev0+league.3",
       "wheel_metadata": "Wheel-Version: 1.0\nGenerator: setuptools (84.0.0)\nRoot-Is-Purelib: true\nTag: py3-none-any\n\n",
       "zip_integrity": "ok"
     },
     {
       "entry_points": "[console_scripts]\npylint = pylint._console:_run_pylint_console\npylint-config = pylint:_run_pylint_config\npyreverse = pylint:run_pyreverse\nsymilar = pylint:run_symilar\n",
-      "filename": "pylint-4.1.0.dev0+league.2-py3-none-any.whl",
+      "filename": "pylint-4.1.0.dev0+league.3-py3-none-any.whl",
       "member_count": 192,
       "name": "pylint",
       "package_data": [
@@ -44,7 +44,7 @@
       ],
       "record_hashes_and_sizes": "ok",
       "requires_dist": [
-        "astroid==4.4.0.dev0+league.2",
+        "astroid==4.4.0.dev0+league.3",
         "colorama>=0.4.5; sys_platform == \"win32\"",
         "dill @ git+https://github.com/uqfoundation/dill@2308ffb0d0c605b9c050fa4c9fd5793d65c67022 ; python_version >= \"3.15\"",
         "dill>=0.2; python_version < \"3.11\"",
@@ -60,13 +60,13 @@
         "gitpython>3; extra == \"testutils\""
       ],
       "requires_python": ">=3.10.0",
-      "sha256": "9a6718f1dacf6b3fec59ef2638bf8b9cb9eb415c45609e25a181ef8a2c53c650",
-      "size_bytes": 603362,
+      "sha256": "55d6c0090e594c50fcfe5c869327e21cc9a5f7aea5fdda3892f83987b900fe0f",
+      "size_bytes": 603672,
       "source_python_files": 183,
       "source_python_identity": "exact",
-      "uncompressed_bytes": 2121246,
+      "uncompressed_bytes": 2122163,
       "upstream_extension_rst_in_wheel": [],
-      "version": "4.1.0.dev0+league.2",
+      "version": "4.1.0.dev0+league.3",
       "wheel_metadata": "Wheel-Version: 1.0\nGenerator: setuptools (84.0.0)\nRoot-Is-Purelib: true\nTag: py3-none-any\n\n",
       "zip_integrity": "ok"
     }

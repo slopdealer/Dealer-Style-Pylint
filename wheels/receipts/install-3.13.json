@@ -1,14 +1,14 @@
 {
-  "base_python": "/opt/zkgolf/corpus/Leagues/scouts/RELEASE-1/version-matrix/venvs/3.13/bin/python",
-  "find_links": "file:///opt/zkgolf/corpus/Leagues/scouts/RELEASE-GATES/wheels-final4/find-links/",
+  "base_python": "/opt/zkgolf/corpus/Leagues/scouts/RELEASE-2/version-matrix/venvs/3.13/bin/python",
+  "find_links": "file:///opt/zkgolf/corpus/Leagues/scouts/RELEASE-GATES/wheels-v3/find-links/",
   "pins_in_install_order": [
-    "astroid==4.4.0.dev0+league.2",
-    "pylint==4.1.0.dev0+league.2"
+    "astroid==4.4.0.dev0+league.3",
+    "pylint==4.1.0.dev0+league.3"
   ],
   "probe": {
-    "astroid_file": "/opt/zkgolf/corpus/Leagues/scouts/RELEASE-GATES/wheels-final4/venvs/3.13/lib/python3.13/site-packages/astroid/__init__.py",
-    "astroid_metadata": "4.4.0.dev0+league.2",
-    "astroid_version": "4.4.0-dev0+league.2",
+    "astroid_file": "/opt/zkgolf/corpus/Leagues/scouts/RELEASE-GATES/wheels-v3/venvs/3.13/lib/python3.13/site-packages/astroid/__init__.py",
+    "astroid_metadata": "4.4.0.dev0+league.3",
+    "astroid_version": "4.4.0-dev0+league.3",
     "console_record": [
       "../../../bin/pylint"
     ],
@@ -18,14 +18,14 @@
       "EntryPoint(name='pyreverse', value='pylint:run_pyreverse', group='console_scripts')",
       "EntryPoint(name='symilar', value='pylint:run_symilar', group='console_scripts')"
     ],
-    "executable": "/opt/zkgolf/corpus/Leagues/scouts/RELEASE-GATES/wheels-final4/venvs/3.13/bin/python",
+    "executable": "/opt/zkgolf/corpus/Leagues/scouts/RELEASE-GATES/wheels-v3/venvs/3.13/bin/python",
     "package_data": {
-      "py_typed": "/opt/zkgolf/corpus/Leagues/scouts/RELEASE-GATES/wheels-final4/venvs/3.13/lib/python3.13/site-packages/pylint/py.typed",
-      "testing_pylintrc": "/opt/zkgolf/corpus/Leagues/scouts/RELEASE-GATES/wheels-final4/venvs/3.13/lib/python3.13/site-packages/pylint/testutils/testing_pylintrc"
+      "py_typed": "/opt/zkgolf/corpus/Leagues/scouts/RELEASE-GATES/wheels-v3/venvs/3.13/lib/python3.13/site-packages/pylint/py.typed",
+      "testing_pylintrc": "/opt/zkgolf/corpus/Leagues/scouts/RELEASE-GATES/wheels-v3/venvs/3.13/lib/python3.13/site-packages/pylint/testutils/testing_pylintrc"
     },
-    "pylint_file": "/opt/zkgolf/corpus/Leagues/scouts/RELEASE-GATES/wheels-final4/venvs/3.13/lib/python3.13/site-packages/pylint/__init__.py",
-    "pylint_metadata": "4.1.0.dev0+league.2",
-    "pylint_version": "4.1.0-dev0+league.2",
+    "pylint_file": "/opt/zkgolf/corpus/Leagues/scouts/RELEASE-GATES/wheels-v3/venvs/3.13/lib/python3.13/site-packages/pylint/__init__.py",
+    "pylint_metadata": "4.1.0.dev0+league.3",
+    "pylint_version": "4.1.0-dev0+league.3",
     "python": "3.13.15 (main, Sep  1 2026, 14:18:08) [Clang 22.1.3 ]"
   },
   "status": "pass",
@@ -36,48 +36,48 @@
         "venv",
         "--seed",
         "--python",
-        "/opt/zkgolf/corpus/Leagues/scouts/RELEASE-1/version-matrix/venvs/3.13/bin/python",
-        "/opt/zkgolf/corpus/Leagues/scouts/RELEASE-GATES/wheels-final4/venvs/3.13"
+        "/opt/zkgolf/corpus/Leagues/scouts/RELEASE-2/version-matrix/venvs/3.13/bin/python",
+        "/opt/zkgolf/corpus/Leagues/scouts/RELEASE-GATES/wheels-v3/venvs/3.13"
       ],
       "returncode": 0,
-      "stderr": "Using CPython 3.13.15 interpreter at: /opt/zkgolf/corpus/Leagues/scouts/RELEASE-1/version-matrix/venvs/3.13/bin/python\nCreating virtual environment with seed packages at: venvs/3.13\n + pip==26.2.1\nActivate with: source venvs/3.13/bin/activate\n",
+      "stderr": "Using CPython 3.13.15 interpreter at: /opt/zkgolf/corpus/Leagues/scouts/RELEASE-2/version-matrix/venvs/3.13/bin/python\nCreating virtual environment with seed packages at: venvs/3.13\n + pip==26.2.1\nActivate with: source venvs/3.13/bin/activate\n",
       "stdout": ""
     },
     {
       "command": [
-        "/opt/zkgolf/corpus/Leagues/scouts/RELEASE-GATES/wheels-final4/venvs/3.13/bin/python",
+        "/opt/zkgolf/corpus/Leagues/scouts/RELEASE-GATES/wheels-v3/venvs/3.13/bin/python",
         "-m",
         "pip",
         "--disable-pip-version-check",
         "install",
         "--no-cache-dir",
         "--find-links",
-        "file:///opt/zkgolf/corpus/Leagues/scouts/RELEASE-GATES/wheels-final4/find-links/",
-        "astroid==4.4.0.dev0+league.2"
+        "file:///opt/zkgolf/corpus/Leagues/scouts/RELEASE-GATES/wheels-v3/find-links/",
+        "astroid==4.4.0.dev0+league.3"
       ],
       "returncode": 0,
       "stderr": "",
-      "stdout": "Looking in links: file:///opt/zkgolf/corpus/Leagues/scouts/RELEASE-GATES/wheels-final4/find-links/\nProcessing ./dist/astroid-4.4.0.dev0+league.2-py3-none-any.whl\nInstalling collected packages: astroid\nSuccessfully installed astroid-4.4.0.dev0+league.2\n"
+      "stdout": "Looking in links: file:///opt/zkgolf/corpus/Leagues/scouts/RELEASE-GATES/wheels-v3/find-links/\nProcessing ./dist/astroid-4.4.0.dev0+league.3-py3-none-any.whl\nInstalling collected packages: astroid\nSuccessfully installed astroid-4.4.0.dev0+league.3\n"
     },
     {
       "command": [
-        "/opt/zkgolf/corpus/Leagues/scouts/RELEASE-GATES/wheels-final4/venvs/3.13/bin/python",
+        "/opt/zkgolf/corpus/Leagues/scouts/RELEASE-GATES/wheels-v3/venvs/3.13/bin/python",
         "-m",
         "pip",
         "--disable-pip-version-check",
         "install",
         "--no-cache-dir",
         "--find-links",
-        "file:///opt/zkgolf/corpus/Leagues/scouts/RELEASE-GATES/wheels-final4/find-links/",
-        "pylint==4.1.0.dev0+league.2"
+        "file:///opt/zkgolf/corpus/Leagues/scouts/RELEASE-GATES/wheels-v3/find-links/",
+        "pylint==4.1.0.dev0+league.3"
       ],
       "returncode": 0,
       "stderr": "",
-      "stdout": "Looking in links: file:///opt/zkgolf/corpus/Leagues/scouts/RELEASE-GATES/wheels-final4/find-links/\nProcessing ./dist/pylint-4.1.0.dev0+league.2-py3-none-any.whl\nRequirement already satisfied: astroid==4.4.0.dev0+league.2 in ./venvs/3.13/lib/python3.13/site-packages (from pylint==4.1.0.dev0+league.2) (4.4.0.dev0+league.2)\nCollecting dill>=0.3.6 (from pylint==4.1.0.dev0+league.2)\n  Downloading dill-0.4.1-py3-none-any.whl.metadata (10 kB)\nCollecting isort!=5.13,<10,>=5 (from pylint==4.1.0.dev0+league.2)\n  Downloading isort-9.0.1-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (11 kB)\nCollecting mccabe<0.8,>=0.6 (from pylint==4.1.0.dev0+league.2)\n  Downloading mccabe-0.7.0-py2.py3-none-any.whl.metadata (5.0 kB)\nCollecting platformdirs>=2.2 (from pylint==4.1.0.dev0+league.2)\n  Downloading platformdirs-4.11.12-py3-none-any.whl.metadata (5.5 kB)\nCollecting tomlkit>=0.10.1 (from pylint==4.1.0.dev0+league.2)\n  Downloading tomlkit-0.15.1-py3-none-any.whl.metadata (3.3 kB)\nCollecting mypy-extensions>=1.1.0 (from isort!=5.13,<10,>=5->pylint==4.1.0.dev0+league.2)\n  Downloading mypy_extensions-1.1.0-py3-none-any.whl.metadata (1.1 kB)\nDownloading isort-9.0.1-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (1.6 MB)\n   \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 1.6/1.6 MB 88.0 MB/s  0:00:00\nDownloading mccabe-0.7.0-py2.py3-none-any.whl (7.3 kB)\nDownloading dill-0.4.1-py3-none-any.whl (120 kB)\nDownloading mypy_extensions-1.1.0-py3-none-any.whl (5.0 kB)\nDownloading platformdirs-4.11.12-py3-none-any.whl (24 kB)\nDownloading tomlkit-0.15.1-py3-none-any.whl (49 kB)\nInstalling collected packages: tomlkit, platformdirs, mypy-extensions, mccabe, dill, isort, pylint\n\nSuccessfully installed dill-0.4.1 isort-9.0.1 mccabe-0.7.0 mypy-extensions-1.1.0 platformdirs-4.11.12 pylint-4.1.0.dev0+league.2 tomlkit-0.15.1\n"
+      "stdout": "Looking in links: file:///opt/zkgolf/corpus/Leagues/scouts/RELEASE-GATES/wheels-v3/find-links/\nProcessing ./dist/pylint-4.1.0.dev0+league.3-py3-none-any.whl\nRequirement already satisfied: astroid==4.4.0.dev0+league.3 in ./venvs/3.13/lib/python3.13/site-packages (from pylint==4.1.0.dev0+league.3) (4.4.0.dev0+league.3)\nCollecting dill>=0.3.6 (from pylint==4.1.0.dev0+league.3)\n  Downloading dill-0.4.1-py3-none-any.whl.metadata (10 kB)\nCollecting isort!=5.13,<10,>=5 (from pylint==4.1.0.dev0+league.3)\n  Downloading isort-9.0.1-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (11 kB)\nCollecting mccabe<0.8,>=0.6 (from pylint==4.1.0.dev0+league.3)\n  Downloading mccabe-0.7.0-py2.py3-none-any.whl.metadata (5.0 kB)\nCollecting platformdirs>=2.2 (from pylint==4.1.0.dev0+league.3)\n  Downloading platformdirs-4.11.12-py3-none-any.whl.metadata (5.5 kB)\nCollecting tomlkit>=0.10.1 (from pylint==4.1.0.dev0+league.3)\n  Downloading tomlkit-0.15.1-py3-none-any.whl.metadata (3.3 kB)\nCollecting mypy-extensions>=1.1.0 (from isort!=5.13,<10,>=5->pylint==4.1.0.dev0+league.3)\n  Downloading mypy_extensions-1.1.0-py3-none-any.whl.metadata (1.1 kB)\nDownloading isort-9.0.1-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (1.6 MB)\n   \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501 1.6/1.6 MB 85.9 MB/s  0:00:00\nDownloading mccabe-0.7.0-py2.py3-none-any.whl (7.3 kB)\nDownloading dill-0.4.1-py3-none-any.whl (120 kB)\nDownloading mypy_extensions-1.1.0-py3-none-any.whl (5.0 kB)\nDownloading platformdirs-4.11.12-py3-none-any.whl (24 kB)\nDownloading tomlkit-0.15.1-py3-none-any.whl (49 kB)\nInstalling collected packages: tomlkit, platformdirs, mypy-extensions, mccabe, dill, isort, pylint\n\nSuccessfully installed dill-0.4.1 isort-9.0.1 mccabe-0.7.0 mypy-extensions-1.1.0 platformdirs-4.11.12 pylint-4.1.0.dev0+league.3 tomlkit-0.15.1\n"
     },
     {
       "command": [
-        "/opt/zkgolf/corpus/Leagues/scouts/RELEASE-GATES/wheels-final4/venvs/3.13/bin/python",
+        "/opt/zkgolf/corpus/Leagues/scouts/RELEASE-GATES/wheels-v3/venvs/3.13/bin/python",
         "-m",
         "pip",
         "check"
@@ -88,7 +88,7 @@
     },
     {
       "command": [
-        "/opt/zkgolf/corpus/Leagues/scouts/RELEASE-GATES/wheels-final4/venvs/3.13/bin/python",
+        "/opt/zkgolf/corpus/Leagues/scouts/RELEASE-GATES/wheels-v3/venvs/3.13/bin/python",
         "-m",
         "pip",
         "freeze",
@@ -96,19 +96,19 @@
       ],
       "returncode": 0,
       "stderr": "",
-      "stdout": "astroid==4.4.0.dev0+league.2\ndill==0.4.1\nisort==9.0.1\nmccabe==0.7.0\nmypy_extensions==1.1.0\npip==26.2.1\nplatformdirs==4.11.12\npylint==4.1.0.dev0+league.2\ntomlkit==0.15.1\n"
+      "stdout": "astroid==4.4.0.dev0+league.3\ndill==0.4.1\nisort==9.0.1\nmccabe==0.7.0\nmypy_extensions==1.1.0\npip==26.2.1\nplatformdirs==4.11.12\npylint==4.1.0.dev0+league.3\ntomlkit==0.15.1\n"
     },
     {
       "command": [
-        "/opt/zkgolf/corpus/Leagues/scouts/RELEASE-GATES/wheels-final4/venvs/3.13/bin/python",
+        "/opt/zkgolf/corpus/Leagues/scouts/RELEASE-GATES/wheels-v3/venvs/3.13/bin/python",
         "-c",
         "import importlib.metadata as m, json, pathlib, sys; import astroid, pylint; pd=m.distribution('pylint'); print(json.dumps({'python':sys.version,'executable':sys.executable,'astroid_version':astroid.__version__,'pylint_version':pylint.__version__,'astroid_metadata':m.version('astroid'),'pylint_metadata':m.version('pylint'),'astroid_file':astroid.__file__,'pylint_file':pylint.__file__,'console_record':[str(f) for f in (pd.files or ()) if pathlib.Path(f).name=='pylint'],'package_data':{'py_typed':str(pathlib.Path(pylint.__file__).with_name('py.typed')),'testing_pylintrc':str(pathlib.Path(pylint.__file__).parent/'testutils'/'testing_pylintrc')},'entry_points':sorted(str(e) for e in pd.entry_points)},sort_keys=True))"
       ],
       "returncode": 0,
       "stderr": "",
-      "stdout": "{\"astroid_file\": \"/opt/zkgolf/corpus/Leagues/scouts/RELEASE-GATES/wheels-final4/venvs/3.13/lib/python3.13/site-packages/astroid/__init__.py\", \"astroid_metadata\": \"4.4.0.dev0+league.2\", \"astroid_version\": \"4.4.0-dev0+league.2\", \"console_record\": [\"../../../bin/pylint\"], \"entry_points\": [\"EntryPoint(name='pylint', value='pylint._console:_run_pylint_console', group='console_scripts')\", \"EntryPoint(name='pylint-config', value='pylint:_run_pylint_config', group='console_scripts')\", \"EntryPoint(name='pyreverse', value='pylint:run_pyreverse', group='console_scripts')\", \"EntryPoint(name='symilar', value='pylint:run_symilar', group='console_scripts')\"], \"executable\": \"/opt/zkgolf/corpus/Leagues/scouts/RELEASE-GATES/wheels-final4/venvs/3.13/bin/python\", \"package_data\": {\"py_typed\": \"/opt/zkgolf/corpus/Leagues/scouts/RELEASE-GATES/wheels-final4/venvs/3.13/lib/python3.13/site-packages/pylint/py.typed\", \"testing_pylintrc\": \"/opt/zkgolf/corpus/Leagues/scouts/RELEASE-GATES/wheels-final4/venvs/3.13/lib/python3.13/site-packages/pylint/testutils/testing_pylintrc\"}, \"pylint_file\": \"/opt/zkgolf/corpus/Leagues/scouts/RELEASE-GATES/wheels-final4/venvs/3.13/lib/python3.13/site-packages/pylint/__init__.py\", \"pylint_metadata\": \"4.1.0.dev0+league.2\", \"pylint_version\": \"4.1.0-dev0+league.2\", \"python\": \"3.13.15 (main, Sep  1 2026, 14:18:08) [Clang 22.1.3 ]\"}\n"
+      "stdout": "{\"astroid_file\": \"/opt/zkgolf/corpus/Leagues/scouts/RELEASE-GATES/wheels-v3/venvs/3.13/lib/python3.13/site-packages/astroid/__init__.py\", \"astroid_metadata\": \"4.4.0.dev0+league.3\", \"astroid_version\": \"4.4.0-dev0+league.3\", \"console_record\": [\"../../../bin/pylint\"], \"entry_points\": [\"EntryPoint(name='pylint', value='pylint._console:_run_pylint_console', group='console_scripts')\", \"EntryPoint(name='pylint-config', value='pylint:_run_pylint_config', group='console_scripts')\", \"EntryPoint(name='pyreverse', value='pylint:run_pyreverse', group='console_scripts')\", \"EntryPoint(name='symilar', value='pylint:run_symilar', group='console_scripts')\"], \"executable\": \"/opt/zkgolf/corpus/Leagues/scouts/RELEASE-GATES/wheels-v3/venvs/3.13/bin/python\", \"package_data\": {\"py_typed\": \"/opt/zkgolf/corpus/Leagues/scouts/RELEASE-GATES/wheels-v3/venvs/3.13/lib/python3.13/site-packages/pylint/py.typed\", \"testing_pylintrc\": \"/opt/zkgolf/corpus/Leagues/scouts/RELEASE-GATES/wheels-v3/venvs/3.13/lib/python3.13/site-packages/pylint/testutils/testing_pylintrc\"}, \"pylint_file\": \"/opt/zkgolf/corpus/Leagues/scouts/RELEASE-GATES/wheels-v3/venvs/3.13/lib/python3.13/site-packages/pylint/__init__.py\", \"pylint_metadata\": \"4.1.0.dev0+league.3\", \"pylint_version\": \"4.1.0-dev0+league.3\", \"python\": \"3.13.15 (main, Sep  1 2026, 14:18:08) [Clang 22.1.3 ]\"}\n"
     }
   ],
-  "venv": "/opt/zkgolf/corpus/Leagues/scouts/RELEASE-GATES/wheels-final4/venvs/3.13",
+  "venv": "/opt/zkgolf/corpus/Leagues/scouts/RELEASE-GATES/wheels-v3/venvs/3.13",
   "version_label": "3.13"
 }

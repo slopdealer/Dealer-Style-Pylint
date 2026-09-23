@@ -15693,7 +15693,7 @@
         {
             "type": "refactor",
             "symbol": "duplicate-code",
-            "message": "Similar lines in 2 files\n==requests.adapters:[642:647]\n==requests.sessions:[266:271]\n            stream=stream,\n            timeout=timeout,\n            verify=verify,\n            cert=cert,\n            proxies=proxies,",
+            "message": "Similar lines in 2 files\n==requests.adapters:[642:647]\n==requests.sessions:[266:271]\n                    stream=stream,\n                    timeout=timeout,\n                    verify=verify,\n                    cert=cert,\n                    proxies=proxies,",
             "messageId": "R0801",
             "confidence": "UNDEFINED",
             "module": "urllib3.util.ssl_",
@@ -15738,7 +15738,7 @@
         {
             "type": "refactor",
             "symbol": "duplicate-code",
-            "message": "Similar lines in 2 files\n==urllib3.connection:[602:608]\n==urllib3.contrib.emscripten.connection:[160:166]\n    default_port = port_by_scheme[\"https\"]  # type: ignore[misc]\n\n    cert_reqs: int | str | None = None\n    ca_certs: str | None = None\n    ca_cert_dir: str | None = None\n    ca_cert_data: None | str | bytes = None",
+            "message": "Similar lines in 2 files\n==urllib3.connection:[602:608]\n==urllib3.contrib.emscripten.connection:[160:166]\n    default_port = port_by_scheme[\"https\"]\n    # all this is basically ignored, as browser handles https\n    cert_reqs: int | str | None = None\n    ca_certs: str | None = None\n    ca_cert_dir: str | None = None\n    ca_cert_data: None | str | bytes = None",
             "messageId": "R0801",
             "confidence": "UNDEFINED",
             "module": "urllib3.util.ssl_",

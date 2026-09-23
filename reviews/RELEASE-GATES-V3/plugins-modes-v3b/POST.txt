@@ -1,0 +1,11 @@
+FAIL: the installed +league.3 wheel gate has one release blocker. Full-Django --jobs=4 parity differs from STOCK on all 6 rounds: STOCK reports E0401 “Unable to import yaml” in django/core/serializers/pyyaml.py; the wheel reports R0901 “Too many ancestors (8/7)”. This is not R0801 normalization. Reproduce with:
+
+In a fresh copy of this scratch harness: taskset -c 60-63 wheel-venv/bin/python harness/benchmark.py jobs4
+
+Receipts: harness/runs.json, harness/receipts/jobs4-django-*.run.json, harness/validation.json.
+
+PASS: fresh +league.3 wheel install/version at both entries; pylint-django (8/8), pylint-celery (8/8), custom transform+tip (8/8), persistent cold/warm (48+48 runs; 48/48 seed matches), single-file (30 alternating per case/entry), and lifecycle behavior (39/39 cells). jobs=4 seven-phase raw output retains the known web/Werkzeug scheduling variation; its full-Django subgate is the failure.
+
+Switches PASS: CLI --fast-exit=no --gc-multiple=1 and environment PYLINT_FAST_EXIT=0 / PYLINT_GC_MULTIPLE=1 both restore [2000,10,0] and normal finalization. Default pacing is 10x ([20000,10,0]), not 50x/100000.
+
+Wheel hashes and source identity are unchanged in harness/source-identity-final.json. Do not publish these bytes until the Django divergence is explained or accepted.

@@ -1,24 +1,35 @@
 {
   "status": "pass",
+  "builder": "uv 0.12.17 / setuptools 84.0.0",
   "source_date_epoch": 1704067200,
-  "build_tool": "uv 0.12.17",
-  "build_command": "taskset -c 44-47 uv build --wheel --out-dir <output>",
-  "first_dist": "dist",
-  "second_dist": "build-work/repro-dist",
-  "wheels": [
+  "affinity": [42, 43],
+  "commands": [
+    "uv build --offline --wheel --out-dir dist src/astroid",
+    "uv build --offline --wheel --out-dir dist src/pylint",
+    "uv build --offline --wheel --out-dir build-work/repro-dist src/astroid",
+    "uv build --offline --wheel --out-dir build-work/repro-dist src/pylint"
+  ],
+  "artifacts": [
     {
-      "filename": "astroid-4.4.0.dev0+league.2-py3-none-any.whl",
-      "size_bytes": 318538,
-      "first_sha256": "74500fd8a370a9efa330ad848a686c9bc728a12020a962239c29c309c3749e75",
-      "second_sha256": "74500fd8a370a9efa330ad848a686c9bc728a12020a962239c29c309c3749e75",
+      "name": "astroid-4.4.0.dev0+league.3-py3-none-any.whl",
+      "dist_sha256": "13c1050e907523251204af121ed2ed14ae1142b251024bd6fc74e6c07ae5bdd3",
+      "repro_sha256": "13c1050e907523251204af121ed2ed14ae1142b251024bd6fc74e6c07ae5bdd3",
+      "dist_size_bytes": 334092,
+      "repro_size_bytes": 334092,
       "byte_identical": true
     },
     {
-      "filename": "pylint-4.1.0.dev0+league.2-py3-none-any.whl",
-      "size_bytes": 603362,
-      "first_sha256": "9a6718f1dacf6b3fec59ef2638bf8b9cb9eb415c45609e25a181ef8a2c53c650",
-      "second_sha256": "9a6718f1dacf6b3fec59ef2638bf8b9cb9eb415c45609e25a181ef8a2c53c650",
+      "name": "pylint-4.1.0.dev0+league.3-py3-none-any.whl",
+      "dist_sha256": "55d6c0090e594c50fcfe5c869327e21cc9a5f7aea5fdda3892f83987b900fe0f",
+      "repro_sha256": "55d6c0090e594c50fcfe5c869327e21cc9a5f7aea5fdda3892f83987b900fe0f",
+      "dist_size_bytes": 603672,
+      "repro_size_bytes": 603672,
       "byte_identical": true
     }
-  ]
+  ],
+  "checks": {
+    "both_wheels_byte_identical": true,
+    "all_sha256_equal": true,
+    "all_sizes_equal": true
+  }
 }

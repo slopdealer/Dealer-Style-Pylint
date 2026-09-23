@@ -1,0 +1,130 @@
+{
+  "gate": "suites-regressions-v3",
+  "outcome": "PASS_WITH_DOCUMENTED_PYREVERSE_FIXTURE_DRIFT",
+  "python": "/opt/zkgolf/corpus/pylint-stock-comparison-20260909/python/cpython-3.14.0-linux-x86_64-gnu/bin/python3.14",
+  "affinity": "56-59",
+  "base_tree": "/opt/zkgolf/corpus/Leagues/scouts/RELEASE-RC2/tree-v3",
+  "stock_tree": "/opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/upstream",
+  "full_suites": {
+    "astroid": {
+      "verdict": "PASS",
+      "base_counts": {
+        "counts": {
+          "skipped": 89,
+          "passed": 2145,
+          "xfailed": 15,
+          "subtests passed": 35,
+          "failed": 1
+        },
+        "exitstatus": 1,
+        "collected": 2250,
+        "testsfailed": 1
+      },
+      "stock_counts": {
+        "counts": {
+          "skipped": 89,
+          "passed": 2145,
+          "xfailed": 15,
+          "subtests passed": 35,
+          "failed": 1
+        },
+        "exitstatus": 1,
+        "collected": 2250,
+        "testsfailed": 1
+      },
+      "collection_identical_after_root_normalization": true,
+      "outcome_differences": 0,
+      "new_failures": [],
+      "common_failures": [
+        "tests/test_manager.py::AstroidManagerTest::test_identify_old_namespace_package_protocol"
+      ],
+      "receipt": "results/suites/astroid-comparison.json"
+    },
+    "pylint": {
+      "verdict": "PASS_WITH_DOCUMENTED_FIXTURES",
+      "combined_base_counts": {
+        "counts": {
+          "passed": 2124,
+          "skipped": 91,
+          "xfailed": 5,
+          "failed": 9
+        },
+        "exitstatus": 1,
+        "collected": 2229,
+        "testsfailed": 9
+      },
+      "combined_stock_counts": {
+        "counts": {
+          "passed": 2123,
+          "skipped": 91,
+          "xfailed": 5,
+          "failed": 10
+        },
+        "exitstatus": 1,
+        "collected": 2229,
+        "testsfailed": 10
+      },
+      "collection_identical_after_root_normalization": true,
+      "upstream_only": {
+        "base_failure_count": 9,
+          "stock_failure_count": 7,
+        "new_failures": [
+          "tests/pyreverse/test_pyreverse_functional.py::test_class_diagrams[colorized]",
+          "tests/pyreverse/test_pyreverse_functional.py::test_class_diagrams[custom_colors]"
+        ],
+        "fixed_failures": [],
+        "common_failures": [
+          "tests/test_functional.py::test_functional[missing_timeout]",
+          "tests/test_functional.py::test_functional[recursion_error_3152]",
+          "tests/test_functional.py::test_functional[recursion_error_3159]",
+          "tests/test_functional.py::test_functional[unbalanced_tuple_unpacking]",
+          "tests/test_functional.py::test_functional[wrong_import_order]",
+          "tests/test_self.py::TestRunTC::test_do_not_import_files_from_local_directory[args0]",
+          "tests/test_self.py::TestRunTC::test_do_not_import_files_from_local_directory[args1]"
+        ],
+        "outcome_differences": 2
+      },
+      "receipt": "results/suites/pylint-upstream-comparison.json"
+    }
+  },
+  "regression_tests": {
+    "astroid": {
+      "passed": 7,
+      "failed": 0,
+      "receipt": "results/regressions/base-scratch-astroid.log"
+    },
+    "pylint": {
+      "passed": 23,
+      "failed": 0,
+      "receipt": "results/regressions/base-scratch-pylint.log"
+    },
+    "total": {
+      "passed": 30,
+      "failed": 0
+    },
+    "direct_package_only_diagnostic": {
+      "passed": 22,
+      "failed": 1,
+      "reason": "package-only BASE omits upstream functional fixture; corrected scratch recipe restores it",
+      "receipt": "results/regressions/pylint.log"
+    }
+  },
+  "semantic_witnesses": {
+    "cases": 20,
+    "subprocesses": 40,
+    "all_returncodes_zero": true,
+    "all_payloads_ok": true,
+    "field_differences": 15,
+    "stated_contract_differences": 13,
+    "receipt_artifact_differences": 2,
+    "unclassified_differences": 0,
+    "verdict": "PASS",
+    "receipt": "results/semantic/comparison.json"
+  },
+  "receipts": {
+    "setup": "results/setup-validation.txt",
+    "full_suite_logs": "results/suites/",
+    "regression_logs": "results/regressions/",
+    "semantic_results": "results/semantic/"
+  }
+}

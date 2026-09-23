@@ -1,0 +1,9 @@
+rounds 6 first arm = lg (positive = arm SLOWER than first? no: vs_first = 100*(1 - arm/first): positive = arm FASTER than first)
+lg             summed median   22.589 s   vs first  +0.000%  wins 0/6   peak HWM 215020 KiB
+mine           summed median   22.438 s   vs first  +0.552%  wins 6/6   peak HWM 214672 KiB
+null           summed median   22.610 s   vs first  -0.084%  wins 2/6   peak HWM 214676 KiB
+stock          summed median   43.044 s   vs first -90.452%  wins 0/6   peak HWM 268924 KiB
+   lg {'startup': 0.0, 'werkzeug': 0.0, 'jinja2': 0.0, 'click': 0.0, 'web': 0.0, 'rich': 0.0, 'click-ext': 0.0}
+   mine {'startup': 2.362, 'werkzeug': 0.708, 'jinja2': 0.635, 'click': 0.898, 'web': 0.354, 'rich': 0.418, 'click-ext': 0.694}
+   null {'startup': -0.04, 'werkzeug': -0.234, 'jinja2': -0.076, 'click': -0.275, 'web': -0.086, 'rich': -0.007, 'click-ext': -0.256}
+   stock {'startup': -207.667, 'werkzeug': -83.735, 'jinja2': -80.85, 'click': -89.937, 'web': -96.96, 'rich': -76.466, 'click-ext': -84.268}

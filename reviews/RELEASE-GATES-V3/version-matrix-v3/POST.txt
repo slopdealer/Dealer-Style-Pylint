@@ -1,0 +1,9 @@
+PASS — V3 Python 3.10–3.14 release gate.
+
+Full Astroid and Pylint BASE-vs-STOCK suites are differentially clean on all five interpreters: no BASE-only failure, skip, or normalized collection change. The expected shared upstream failures are recorded in REPORT.md; refreshed pyreverse fixtures add no differential failure.
+
+Six paired seven-phase rounds passed JSON2 parity in both default and switches-off arms. Whole-command time saved vs STOCK: 3.10 20.5450%, 3.11 38.4754%, 3.12 41.2833%, 3.13 45.1261%, 3.14 47.9687% — each 6/6. With PYLINT_FAST_EXIT=0 and PYLINT_GC_MULTIPLE=1: 20.4748%, 26.9825%, 29.0591%, 30.6620%, 27.6450% — each 6/6.
+
+Whole peak RSS saved: 17.3135%, 20.4569%, 21.7420%, 20.5436%, 18.7070% respectively. Release mechanisms: none on 3.10; fast exit on 3.11–3.13; fast exit plus 10x collector pacing on 3.14.
+
+Receipts: matrix.json, validation.json, suites/, benchmarks/, activation.json, and REPORT.md. Independent audit: zero errors. CPU affinity was 44–47 only; no source tree or external system was modified.

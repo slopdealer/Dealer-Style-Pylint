@@ -1,8 +1,8 @@
 import runpy
 import sys
-sys.argv[:] = ['/opt/zkgolf/corpus/Leagues/scouts/RELEASE-GATES/wheels-final4/venvs/3.14/bin/pylint', "--version"]
+sys.argv[:] = ['/opt/zkgolf/corpus/Leagues/scouts/RELEASE-GATES/wheels-v3/venvs/3.14/bin/pylint', "--version"]
 try:
-    runpy.run_path('/opt/zkgolf/corpus/Leagues/scouts/RELEASE-GATES/wheels-final4/venvs/3.14/bin/pylint', run_name="__main__")
+    runpy.run_path('/opt/zkgolf/corpus/Leagues/scouts/RELEASE-GATES/wheels-v3/venvs/3.14/bin/pylint', run_name="__main__")
 except SystemExit as exc:
     assert exc.code == 0
 

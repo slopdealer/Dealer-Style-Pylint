@@ -1,0 +1,13 @@
+rounds 6 first arm = final (positive = arm SLOWER than first? no: vs_first = 100*(1 - arm/first): positive = arm FASTER than first)
+final          summed median   23.964 s   vs first  +0.000%  wins 0/6   peak HWM 249636 KiB
+LG             summed median   22.569 s   vs first  +5.837%  wins 6/6   peak HWM 215012 KiB
+L              summed median   22.973 s   vs first  +4.188%  wins 6/6   peak HWM 215268 KiB
+G              summed median   23.579 s   vs first  +1.687%  wins 6/6   peak HWM 249088 KiB
+null           summed median   23.982 s   vs first  -0.073%  wins 1/6   peak HWM 249992 KiB
+stock          summed median   42.864 s   vs first -78.928%  wins 0/6   peak HWM 269288 KiB
+   final {'startup': 0.0, 'werkzeug': 0.0, 'jinja2': 0.0, 'click': 0.0, 'web': 0.0, 'rich': 0.0, 'click-ext': 0.0}
+   LG {'startup': 26.249, 'werkzeug': 4.44, 'jinja2': 2.86, 'click': 4.804, 'web': 6.325, 'rich': 5.094, 'click-ext': 4.394}
+   L {'startup': 26.055, 'werkzeug': 2.174, 'jinja2': 3.017, 'click': 4.758, 'web': 2.888, 'rich': 2.362, 'click-ext': 4.366}
+   G {'startup': -0.127, 'werkzeug': 2.019, 'jinja2': -0.024, 'click': -0.167, 'web': 3.484, 'rich': 2.43, 'click-ext': -0.197}
+   null {'startup': -0.034, 'werkzeug': 0.011, 'jinja2': -0.06, 'click': -0.129, 'web': 0.058, 'rich': -0.143, 'click-ext': -0.343}
+   stock {'startup': -126.434, 'werkzeug': -75.128, 'jinja2': -75.44, 'click': -80.819, 'web': -83.731, 'rich': -67.852, 'click-ext': -76.149}

@@ -1,0 +1,732 @@
+{
+  "acceptance": {
+    "independent_audit": "valid",
+    "suite_differential_clean": true,
+    "timing_matrices_complete": true,
+    "timing_parity_clean": true,
+    "timing_rounds": {
+      "3.10": 6,
+      "3.11": 6,
+      "3.12": 6,
+      "3.13": 6,
+      "3.14": 6
+    }
+  },
+  "base": "/opt/zkgolf/corpus/Leagues/scouts/RELEASE-RC2/tree-v3",
+  "entry_point": "python -m pylint",
+  "generated_utc": "2026-09-23T16:53:53.387643+00:00",
+  "method": {
+    "activation_receipt": "activation.json",
+    "corpus": "/opt/zkgolf/corpus/pylint-stock-comparison-20260909/project/workloads/corpus/packages",
+    "cpu_affinity": [
+      44,
+      45,
+      46,
+      47
+    ],
+    "environment": {
+      "PYTHONHASHSEED": "0",
+      "PYTHONNOUSERSITE": "1",
+      "PYTHONUTF8": "1",
+      "switches_off": {
+        "PYLINT_FAST_EXIT": "0",
+        "PYLINT_GC_MULTIPLE": "1"
+      }
+    },
+    "flags": [
+      "--jobs=1",
+      "--persistent=no",
+      "--score=n",
+      "--reports=n",
+      "--output-format=json2"
+    ],
+    "parity_normalization": "R0801 quoted source lines dropped; everything else exact",
+    "phases_per_round": 7,
+    "rcfile": "/opt/zkgolf/corpus/pylint-stock-comparison-20260909/project/workloads/league.pylintrc",
+    "rounds": 6,
+    "rss_method": "max(parent-sampled exact-child VmHWM, wait4.ru_maxrss)",
+    "setup_receipt": "setup-validation.json"
+  },
+  "performance": {
+    "aggregation": "median of six paired per-round percentage savings; RSS is peak child RSS per phase, aggregated by round maximum",
+    "rows": [
+      {
+        "activation_receipt": "activation.json#by_version.3.10",
+        "benchmark_receipt": "benchmarks/3.10/summary.json",
+        "default_mechanism_effect": {
+          "challenger_peak_rss_bytes_median": 258967552.0,
+          "challenger_seconds_median": 41.62580715678632,
+          "meaning": "BASE default versus BASE with both switches off; this is fast-exit-only on 3.10-3.13 and includes collector pacing on 3.14",
+          "reference_peak_rss_bytes_median": 258781184.0,
+          "reference_seconds_median": 41.63859984697774,
+          "rounds": 6,
+          "rss_saved_pct": -0.08550226655856807,
+          "rss_wins": 2,
+          "time_saved_pct": 0.13856906004389158,
+          "time_wins": 4
+        },
+        "mechanisms": {
+          "collector_pacing": false,
+          "fast_exit": false
+        },
+        "parity_receipt": "benchmarks/3.10/parity.json",
+        "python": "3.10.21",
+        "rounds": 6,
+        "switches_off": {
+          "challenger_peak_rss_bytes_median": 258781184.0,
+          "challenger_seconds_median": 41.63859984697774,
+          "reference_peak_rss_bytes_median": 312074240.0,
+          "reference_seconds_median": 52.39238486508839,
+          "rounds": 6,
+          "rss_saved_pct": 17.1446384347598,
+          "rss_wins": 6,
+          "time_saved_pct": 20.474806320956834,
+          "time_wins": 6
+        },
+        "version": "3.10",
+        "whole": {
+          "challenger_peak_rss_bytes_median": 258967552.0,
+          "challenger_seconds_median": 41.62580715678632,
+          "reference_peak_rss_bytes_median": 311552000.0,
+          "reference_seconds_median": 52.337391323409975,
+          "rounds": 6,
+          "rss_saved_pct": 17.31351862623371,
+          "rss_wins": 6,
+          "time_saved_pct": 20.544994932991706,
+          "time_wins": 6
+        }
+      },
+      {
+        "activation_receipt": "activation.json#by_version.3.11",
+        "benchmark_receipt": "benchmarks/3.11/summary.json",
+        "default_mechanism_effect": {
+          "challenger_peak_rss_bytes_median": 199165952.0,
+          "challenger_seconds_median": 34.399252149509266,
+          "meaning": "BASE default versus BASE with both switches off; this is fast-exit-only on 3.10-3.13 and includes collector pacing on 3.14",
+          "reference_peak_rss_bytes_median": 198729728.0,
+          "reference_seconds_median": 40.6852153276559,
+          "rounds": 6,
+          "rss_saved_pct": -0.13699650132082963,
+          "rss_wins": 0,
+          "time_saved_pct": 15.397163202467684,
+          "time_wins": 6
+        },
+        "mechanisms": {
+          "collector_pacing": false,
+          "fast_exit": true
+        },
+        "parity_receipt": "benchmarks/3.11/parity.json",
+        "python": "3.11.16",
+        "rounds": 6,
+        "switches_off": {
+          "challenger_peak_rss_bytes_median": 198729728.0,
+          "challenger_seconds_median": 40.6852153276559,
+          "reference_peak_rss_bytes_median": 249872384.0,
+          "reference_seconds_median": 55.73409454058856,
+          "rounds": 6,
+          "rss_saved_pct": 20.551896859202767,
+          "rss_wins": 6,
+          "time_saved_pct": 26.982483772683345,
+          "time_wins": 6
+        },
+        "version": "3.11",
+        "whole": {
+          "challenger_peak_rss_bytes_median": 199165952.0,
+          "challenger_seconds_median": 34.399252149509266,
+          "reference_peak_rss_bytes_median": 249976832.0,
+          "reference_seconds_median": 55.88940958259627,
+          "rounds": 6,
+          "rss_saved_pct": 20.456906392692687,
+          "rss_wins": 6,
+          "time_saved_pct": 38.475408665988,
+          "time_wins": 6
+        }
+      },
+      {
+        "activation_receipt": "activation.json#by_version.3.12",
+        "benchmark_receipt": "benchmarks/3.12/summary.json",
+        "default_mechanism_effect": {
+          "challenger_peak_rss_bytes_median": 191975424.0,
+          "challenger_seconds_median": 30.47476688446477,
+          "meaning": "BASE default versus BASE with both switches off; this is fast-exit-only on 3.10-3.13 and includes collector pacing on 3.14",
+          "reference_peak_rss_bytes_median": 192677888.0,
+          "reference_seconds_median": 36.911745166406035,
+          "rounds": 6,
+          "rss_saved_pct": 0.29098421843244404,
+          "rss_wins": 6,
+          "time_saved_pct": 17.262497959741168,
+          "time_wins": 6
+        },
+        "mechanisms": {
+          "collector_pacing": false,
+          "fast_exit": true
+        },
+        "parity_receipt": "benchmarks/3.12/parity.json",
+        "python": "3.12.14",
+        "rounds": 6,
+        "switches_off": {
+          "challenger_peak_rss_bytes_median": 192677888.0,
+          "challenger_seconds_median": 36.911745166406035,
+          "reference_peak_rss_bytes_median": 245137408.0,
+          "reference_seconds_median": 51.96184339560568,
+          "rounds": 6,
+          "rss_saved_pct": 21.448257266392474,
+          "rss_wins": 6,
+          "time_saved_pct": 29.05906576501538,
+          "time_wins": 6
+        },
+        "version": "3.12",
+        "whole": {
+          "challenger_peak_rss_bytes_median": 191975424.0,
+          "challenger_seconds_median": 30.47476688446477,
+          "reference_peak_rss_bytes_median": 245309440.0,
+          "reference_seconds_median": 51.92024857271463,
+          "rounds": 6,
+          "rss_saved_pct": 21.742022772639338,
+          "rss_wins": 6,
+          "time_saved_pct": 41.28329298375763,
+          "time_wins": 6
+        }
+      },
+      {
+        "activation_receipt": "activation.json#by_version.3.13",
+        "benchmark_receipt": "benchmarks/3.13/summary.json",
+        "default_mechanism_effect": {
+          "challenger_peak_rss_bytes_median": 200345600.0,
+          "challenger_seconds_median": 26.8168104570359,
+          "meaning": "BASE default versus BASE with both switches off; this is fast-exit-only on 3.10-3.13 and includes collector pacing on 3.14",
+          "reference_peak_rss_bytes_median": 200595456.0,
+          "reference_seconds_median": 33.892942406237125,
+          "rounds": 6,
+          "rss_saved_pct": -0.045614290922219025,
+          "rss_wins": 3,
+          "time_saved_pct": 20.872281285004345,
+          "time_wins": 6
+        },
+        "mechanisms": {
+          "collector_pacing": false,
+          "fast_exit": true
+        },
+        "parity_receipt": "benchmarks/3.13/parity.json",
+        "python": "3.13.15",
+        "rounds": 6,
+        "switches_off": {
+          "challenger_peak_rss_bytes_median": 200595456.0,
+          "challenger_seconds_median": 33.892942406237125,
+          "reference_peak_rss_bytes_median": 252450816.0,
+          "reference_seconds_median": 48.88177472446114,
+          "rounds": 6,
+          "rss_saved_pct": 20.485051201502934,
+          "rss_wins": 6,
+          "time_saved_pct": 30.66204737908709,
+          "time_wins": 6
+        },
+        "version": "3.13",
+        "whole": {
+          "challenger_peak_rss_bytes_median": 200345600.0,
+          "challenger_seconds_median": 26.8168104570359,
+          "reference_peak_rss_bytes_median": 252469248.0,
+          "reference_seconds_median": 48.861896633170545,
+          "rounds": 6,
+          "rss_saved_pct": 20.543618232598813,
+          "rss_wins": 6,
+          "time_saved_pct": 45.12611400920368,
+          "time_wins": 6
+        }
+      },
+      {
+        "activation_receipt": "activation.json#by_version.3.14",
+        "benchmark_receipt": "benchmarks/3.14/summary.json",
+        "default_mechanism_effect": {
+          "challenger_peak_rss_bytes_median": 225683456.0,
+          "challenger_seconds_median": 23.31414254126139,
+          "meaning": "BASE default versus BASE with both switches off; this is fast-exit-only on 3.10-3.13 and includes collector pacing on 3.14",
+          "reference_peak_rss_bytes_median": 225175552.0,
+          "reference_seconds_median": 32.40011808509007,
+          "rounds": 6,
+          "rss_saved_pct": -0.17674448556226352,
+          "rss_wins": 1,
+          "time_saved_pct": 27.989938463022398,
+          "time_wins": 6
+        },
+        "mechanisms": {
+          "collector_pacing": true,
+          "fast_exit": true
+        },
+        "parity_receipt": "benchmarks/3.14/parity.json",
+        "python": "3.14.0",
+        "rounds": 6,
+        "switches_off": {
+          "challenger_peak_rss_bytes_median": 225175552.0,
+          "challenger_seconds_median": 32.40011808509007,
+          "reference_peak_rss_bytes_median": 277714944.0,
+          "reference_seconds_median": 44.79497001180425,
+          "rounds": 6,
+          "rss_saved_pct": 18.869404513877857,
+          "rss_wins": 6,
+          "time_saved_pct": 27.645009304863756,
+          "time_wins": 6
+        },
+        "version": "3.14",
+        "whole": {
+          "challenger_peak_rss_bytes_median": 225683456.0,
+          "challenger_seconds_median": 23.31414254126139,
+          "reference_peak_rss_bytes_median": 278245376.0,
+          "reference_seconds_median": 44.798913995036855,
+          "rounds": 6,
+          "rss_saved_pct": 18.706973557321078,
+          "rss_wins": 6,
+          "time_saved_pct": 47.9687184435637,
+          "time_wins": 6
+        }
+      }
+    ]
+  },
+  "receipts": {
+    "benchmarks": "benchmarks/",
+    "suite_matrix": "suite-matrix.json",
+    "suites": "suites/",
+    "validation": "validation.json"
+  },
+  "status": "PASS",
+  "stock": "/opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/upstream",
+  "suites": {
+    "3.10": {
+      "astroid": {
+        "base_only_collected_after_normalization": [],
+        "base_only_skipped": [],
+        "base_receipt": "suites/3.10/base-astroid",
+        "base_summary": {
+          "collected": 2234,
+          "counts": {
+            "failed": 2,
+            "passed": 2097,
+            "skipped": 121,
+            "subtests passed": 35,
+            "xfailed": 15
+          },
+          "exitstatus": 1,
+          "testsfailed": 2
+        },
+        "collection_identical_after_root_normalization": true,
+        "collection_identical_raw": true,
+        "common_failures": [
+          "tests/test_manager.py::AstroidManagerTest::test_identify_old_namespace_package_protocol",
+          "tests/test_manager.py::IsolatedAstroidManagerTest::test_no_user_warning"
+        ],
+        "comparison_receipt": "suites/3.10/astroid-comparison.json",
+        "fixed_failures": [],
+        "new_failures": [],
+        "status": "PASS",
+        "stock_only_collected_after_normalization": [],
+        "stock_only_skipped": [],
+        "stock_receipt": "suites/3.10/stock-astroid",
+        "stock_summary": {
+          "collected": 2234,
+          "counts": {
+            "failed": 2,
+            "passed": 2097,
+            "skipped": 121,
+            "subtests passed": 35,
+            "xfailed": 15
+          },
+          "exitstatus": 1,
+          "testsfailed": 2
+        }
+      },
+      "pylint": {
+        "base_only_collected_after_normalization": [],
+        "base_only_skipped": [],
+        "base_receipt": "suites/3.10/base-pylint",
+        "base_summary": {
+          "collected": 2206,
+          "counts": {
+            "failed": 6,
+            "passed": 2086,
+            "skipped": 109,
+            "xfailed": 5
+          },
+          "exitstatus": 1,
+          "testsfailed": 6
+        },
+        "collection_identical_after_root_normalization": true,
+        "collection_identical_raw": false,
+        "common_failures": [
+          "tests/test_check_parallel.py::TestCheckParallelFramework::test_worker_initialize_reregisters_custom_plugins",
+          "tests/test_functional.py::test_functional[recursion_error_3152]",
+          "tests/test_functional.py::test_functional[recursion_error_3159]",
+          "tests/test_functional.py::test_functional[unbalanced_tuple_unpacking]",
+          "tests/test_self.py::TestRunTC::test_do_not_import_files_from_local_directory[args0]",
+          "tests/test_self.py::TestRunTC::test_do_not_import_files_from_local_directory[args1]"
+        ],
+        "comparison_receipt": "suites/3.10/pylint-comparison.json",
+        "fixed_failures": [],
+        "new_failures": [],
+        "status": "PASS",
+        "stock_only_collected_after_normalization": [],
+        "stock_only_skipped": [],
+        "stock_receipt": "suites/3.10/stock-pylint",
+        "stock_summary": {
+          "collected": 2206,
+          "counts": {
+            "failed": 6,
+            "passed": 2086,
+            "skipped": 109,
+            "xfailed": 5
+          },
+          "exitstatus": 1,
+          "testsfailed": 6
+        }
+      }
+    },
+    "3.11": {
+      "astroid": {
+        "base_only_collected_after_normalization": [],
+        "base_only_skipped": [],
+        "base_receipt": "suites/3.11/base-astroid",
+        "base_summary": {
+          "collected": 2234,
+          "counts": {
+            "failed": 2,
+            "passed": 2104,
+            "skipped": 114,
+            "subtests passed": 35,
+            "xfailed": 15
+          },
+          "exitstatus": 1,
+          "testsfailed": 2
+        },
+        "collection_identical_after_root_normalization": true,
+        "collection_identical_raw": true,
+        "common_failures": [
+          "tests/test_manager.py::AstroidManagerTest::test_identify_old_namespace_package_protocol",
+          "tests/test_manager.py::IsolatedAstroidManagerTest::test_no_user_warning"
+        ],
+        "comparison_receipt": "suites/3.11/astroid-comparison.json",
+        "fixed_failures": [],
+        "new_failures": [],
+        "status": "PASS",
+        "stock_only_collected_after_normalization": [],
+        "stock_only_skipped": [],
+        "stock_receipt": "suites/3.11/stock-astroid",
+        "stock_summary": {
+          "collected": 2234,
+          "counts": {
+            "failed": 2,
+            "passed": 2104,
+            "skipped": 114,
+            "subtests passed": 35,
+            "xfailed": 15
+          },
+          "exitstatus": 1,
+          "testsfailed": 2
+        }
+      },
+      "pylint": {
+        "base_only_collected_after_normalization": [],
+        "base_only_skipped": [],
+        "base_receipt": "suites/3.11/base-pylint",
+        "base_summary": {
+          "collected": 2206,
+          "counts": {
+            "failed": 6,
+            "passed": 2091,
+            "skipped": 104,
+            "xfailed": 5
+          },
+          "exitstatus": 1,
+          "testsfailed": 6
+        },
+        "collection_identical_after_root_normalization": true,
+        "collection_identical_raw": false,
+        "common_failures": [
+          "tests/test_check_parallel.py::TestCheckParallelFramework::test_worker_initialize_reregisters_custom_plugins",
+          "tests/test_functional.py::test_functional[recursion_error_3152]",
+          "tests/test_functional.py::test_functional[recursion_error_3159]",
+          "tests/test_functional.py::test_functional[unbalanced_tuple_unpacking]",
+          "tests/test_self.py::TestRunTC::test_do_not_import_files_from_local_directory[args0]",
+          "tests/test_self.py::TestRunTC::test_do_not_import_files_from_local_directory[args1]"
+        ],
+        "comparison_receipt": "suites/3.11/pylint-comparison.json",
+        "fixed_failures": [],
+        "new_failures": [],
+        "status": "PASS",
+        "stock_only_collected_after_normalization": [],
+        "stock_only_skipped": [],
+        "stock_receipt": "suites/3.11/stock-pylint",
+        "stock_summary": {
+          "collected": 2206,
+          "counts": {
+            "failed": 6,
+            "passed": 2091,
+            "skipped": 104,
+            "xfailed": 5
+          },
+          "exitstatus": 1,
+          "testsfailed": 6
+        }
+      }
+    },
+    "3.12": {
+      "astroid": {
+        "base_only_collected_after_normalization": [],
+        "base_only_skipped": [],
+        "base_receipt": "suites/3.12/base-astroid",
+        "base_summary": {
+          "collected": 2243,
+          "counts": {
+            "failed": 1,
+            "passed": 2132,
+            "skipped": 95,
+            "subtests passed": 35,
+            "xfailed": 15
+          },
+          "exitstatus": 1,
+          "testsfailed": 1
+        },
+        "collection_identical_after_root_normalization": true,
+        "collection_identical_raw": true,
+        "common_failures": [
+          "tests/test_manager.py::AstroidManagerTest::test_identify_old_namespace_package_protocol"
+        ],
+        "comparison_receipt": "suites/3.12/astroid-comparison.json",
+        "fixed_failures": [],
+        "new_failures": [],
+        "status": "PASS",
+        "stock_only_collected_after_normalization": [],
+        "stock_only_skipped": [],
+        "stock_receipt": "suites/3.12/stock-astroid",
+        "stock_summary": {
+          "collected": 2243,
+          "counts": {
+            "failed": 1,
+            "passed": 2132,
+            "skipped": 95,
+            "subtests passed": 35,
+            "xfailed": 15
+          },
+          "exitstatus": 1,
+          "testsfailed": 1
+        }
+      },
+      "pylint": {
+        "base_only_collected_after_normalization": [],
+        "base_only_skipped": [],
+        "base_receipt": "suites/3.12/base-pylint",
+        "base_summary": {
+          "collected": 2206,
+          "counts": {
+            "failed": 6,
+            "passed": 2102,
+            "skipped": 93,
+            "xfailed": 5
+          },
+          "exitstatus": 1,
+          "testsfailed": 6
+        },
+        "collection_identical_after_root_normalization": true,
+        "collection_identical_raw": false,
+        "common_failures": [
+          "tests/test_check_parallel.py::TestCheckParallelFramework::test_worker_initialize_reregisters_custom_plugins",
+          "tests/test_functional.py::test_functional[recursion_error_3152]",
+          "tests/test_functional.py::test_functional[recursion_error_3159]",
+          "tests/test_functional.py::test_functional[unbalanced_tuple_unpacking]",
+          "tests/test_self.py::TestRunTC::test_do_not_import_files_from_local_directory[args0]",
+          "tests/test_self.py::TestRunTC::test_do_not_import_files_from_local_directory[args1]"
+        ],
+        "comparison_receipt": "suites/3.12/pylint-comparison.json",
+        "fixed_failures": [],
+        "new_failures": [],
+        "status": "PASS",
+        "stock_only_collected_after_normalization": [],
+        "stock_only_skipped": [],
+        "stock_receipt": "suites/3.12/stock-pylint",
+        "stock_summary": {
+          "collected": 2206,
+          "counts": {
+            "failed": 6,
+            "passed": 2102,
+            "skipped": 93,
+            "xfailed": 5
+          },
+          "exitstatus": 1,
+          "testsfailed": 6
+        }
+      }
+    },
+    "3.13": {
+      "astroid": {
+        "base_only_collected_after_normalization": [],
+        "base_only_skipped": [],
+        "base_receipt": "suites/3.13/base-astroid",
+        "base_summary": {
+          "collected": 2243,
+          "counts": {
+            "failed": 1,
+            "passed": 2137,
+            "skipped": 90,
+            "subtests passed": 35,
+            "xfailed": 15
+          },
+          "exitstatus": 1,
+          "testsfailed": 1
+        },
+        "collection_identical_after_root_normalization": true,
+        "collection_identical_raw": true,
+        "common_failures": [
+          "tests/test_manager.py::AstroidManagerTest::test_identify_old_namespace_package_protocol"
+        ],
+        "comparison_receipt": "suites/3.13/astroid-comparison.json",
+        "fixed_failures": [],
+        "new_failures": [],
+        "status": "PASS",
+        "stock_only_collected_after_normalization": [],
+        "stock_only_skipped": [],
+        "stock_receipt": "suites/3.13/stock-astroid",
+        "stock_summary": {
+          "collected": 2243,
+          "counts": {
+            "failed": 1,
+            "passed": 2137,
+            "skipped": 90,
+            "subtests passed": 35,
+            "xfailed": 15
+          },
+          "exitstatus": 1,
+          "testsfailed": 1
+        }
+      },
+      "pylint": {
+        "base_only_collected_after_normalization": [],
+        "base_only_skipped": [],
+        "base_receipt": "suites/3.13/base-pylint",
+        "base_summary": {
+          "collected": 2206,
+          "counts": {
+            "failed": 6,
+            "passed": 2103,
+            "skipped": 92,
+            "xfailed": 5
+          },
+          "exitstatus": 1,
+          "testsfailed": 6
+        },
+        "collection_identical_after_root_normalization": true,
+        "collection_identical_raw": false,
+        "common_failures": [
+          "tests/test_check_parallel.py::TestCheckParallelFramework::test_worker_initialize_reregisters_custom_plugins",
+          "tests/test_functional.py::test_functional[recursion_error_3152]",
+          "tests/test_functional.py::test_functional[recursion_error_3159]",
+          "tests/test_functional.py::test_functional[unbalanced_tuple_unpacking]",
+          "tests/test_self.py::TestRunTC::test_do_not_import_files_from_local_directory[args0]",
+          "tests/test_self.py::TestRunTC::test_do_not_import_files_from_local_directory[args1]"
+        ],
+        "comparison_receipt": "suites/3.13/pylint-comparison.json",
+        "fixed_failures": [],
+        "new_failures": [],
+        "status": "PASS",
+        "stock_only_collected_after_normalization": [],
+        "stock_only_skipped": [],
+        "stock_receipt": "suites/3.13/stock-pylint",
+        "stock_summary": {
+          "collected": 2206,
+          "counts": {
+            "failed": 6,
+            "passed": 2103,
+            "skipped": 92,
+            "xfailed": 5
+          },
+          "exitstatus": 1,
+          "testsfailed": 6
+        }
+      }
+    },
+    "3.14": {
+      "astroid": {
+        "base_only_collected_after_normalization": [],
+        "base_only_skipped": [],
+        "base_receipt": "suites/3.14/base-astroid",
+        "base_summary": {
+          "collected": 2243,
+          "counts": {
+            "failed": 1,
+            "passed": 2138,
+            "skipped": 89,
+            "subtests passed": 35,
+            "xfailed": 15
+          },
+          "exitstatus": 1,
+          "testsfailed": 1
+        },
+        "collection_identical_after_root_normalization": true,
+        "collection_identical_raw": true,
+        "common_failures": [
+          "tests/test_manager.py::AstroidManagerTest::test_identify_old_namespace_package_protocol"
+        ],
+        "comparison_receipt": "suites/3.14/astroid-comparison.json",
+        "fixed_failures": [],
+        "new_failures": [],
+        "status": "PASS",
+        "stock_only_collected_after_normalization": [],
+        "stock_only_skipped": [],
+        "stock_receipt": "suites/3.14/stock-astroid",
+        "stock_summary": {
+          "collected": 2243,
+          "counts": {
+            "failed": 1,
+            "passed": 2138,
+            "skipped": 89,
+            "subtests passed": 35,
+            "xfailed": 15
+          },
+          "exitstatus": 1,
+          "testsfailed": 1
+        }
+      },
+      "pylint": {
+        "base_only_collected_after_normalization": [],
+        "base_only_skipped": [],
+        "base_receipt": "suites/3.14/base-pylint",
+        "base_summary": {
+          "collected": 2206,
+          "counts": {
+            "failed": 6,
+            "passed": 2104,
+            "skipped": 91,
+            "xfailed": 5
+          },
+          "exitstatus": 1,
+          "testsfailed": 6
+        },
+        "collection_identical_after_root_normalization": true,
+        "collection_identical_raw": false,
+        "common_failures": [
+          "tests/test_check_parallel.py::TestCheckParallelFramework::test_worker_initialize_reregisters_custom_plugins",
+          "tests/test_functional.py::test_functional[recursion_error_3152]",
+          "tests/test_functional.py::test_functional[recursion_error_3159]",
+          "tests/test_functional.py::test_functional[unbalanced_tuple_unpacking]",
+          "tests/test_self.py::TestRunTC::test_do_not_import_files_from_local_directory[args0]",
+          "tests/test_self.py::TestRunTC::test_do_not_import_files_from_local_directory[args1]"
+        ],
+        "comparison_receipt": "suites/3.14/pylint-comparison.json",
+        "fixed_failures": [],
+        "new_failures": [],
+        "status": "PASS",
+        "stock_only_collected_after_normalization": [],
+        "stock_only_skipped": [],
+        "stock_receipt": "suites/3.14/stock-pylint",
+        "stock_summary": {
+          "collected": 2206,
+          "counts": {
+            "failed": 6,
+            "passed": 2104,
+            "skipped": 91,
+            "xfailed": 5
+          },
+          "exitstatus": 1,
+          "testsfailed": 6
+        }
+      }
+    }
+  }
+}

@@ -11973,7 +11973,7 @@
         {
             "type": "refactor",
             "symbol": "duplicate-code",
-            "message": "Similar lines in 2 files\n==werkzeug.sansio.request:[267:276]\n==werkzeug.sansio.response:[368:376]\n        )\n\n    content_encoding = header_property[str](\n        \"Content-Encoding\",\n        doc=\"\"\"The Content-Encoding entity-header field is used as a\n        modifier to the media-type. When present, its value indicates\n        what additional content codings have been applied to the\n        entity-body, and thus what decoding mechanisms must be applied\n        in order to obtain the media-type referenced by the Content-Type",
+            "message": "Similar lines in 2 files\n==werkzeug.sansio.request:[267:276]\n==werkzeug.sansio.response:[368:376]\n    )\n    content_encoding = header_property[str](\n        \"Content-Encoding\",\n        doc=\"\"\"The Content-Encoding entity-header field is used as a\n        modifier to the media-type. When present, its value indicates\n        what additional content codings have been applied to the\n        entity-body, and thus what decoding mechanisms must be applied\n        in order to obtain the media-type referenced by the Content-Type",
             "messageId": "R0801",
             "confidence": "UNDEFINED",
             "module": "werkzeug.wrappers.request",
@@ -12003,7 +12003,7 @@
         {
             "type": "refactor",
             "symbol": "duplicate-code",
-            "message": "Similar lines in 2 files\n==werkzeug.sansio.request:[244:254]\n==werkzeug.sansio.response:[343:350]\n    )\n    content_type = header_property[str](\n        \"Content-Type\",\n        doc=\"\"\"The Content-Type entity-header field indicates the media\n        type of the entity-body sent to the recipient or, in the case of\n        the HEAD method, the media type that would have been sent had\n        the request been a GET.\"\"\",",
+            "message": "Similar lines in 2 files\n==werkzeug.sansio.request:[244:254]\n==werkzeug.sansio.response:[343:350]\n        )\n\n    # Common Descriptors\n\n    content_type = header_property[str](\n        \"Content-Type\",\n        doc=\"\"\"The Content-Type entity-header field indicates the media\n        type of the entity-body sent to the recipient or, in the case of\n        the HEAD method, the media type that would have been sent had\n        the request been a GET.\"\"\",",
             "messageId": "R0801",
             "confidence": "UNDEFINED",
             "module": "werkzeug.wrappers.request",

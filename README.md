@@ -1,21 +1,19 @@
-# Pylint + Astroid league build (release candidate RC2)
-
-> Publishing: replace `OWNER`/`REPOSITORY` in the two install lines (see `PUBLISH.md`). Every number in
-> this file is final and carries its receipt.
+# Dealer Style Pylint — Pylint + Astroid league build (V3)
 
 A drop-in build of Pylint and Astroid. Install the two wheels in place of the upstream packages and run the
 same `pylint ...` or `python -m pylint ...` command, configuration, pragmas, plugins and CI you already use.
 Diagnostics are identical to upstream on every corpus and test suite we ran; the command finishes sooner.
 
-**Headline (CPython 3.14.0, `python -m pylint`, release defaults):** the release tree used **43.67% less
+**Headline (CPython 3.14.0, `python -m pylint`, release defaults):** the release tree used **48.34% less
 whole-command wall time** than pinned stock Pylint 4.1.0-dev0 plus Astroid 4.4.0-dev0 on the frozen
-249-file, seven-phase league corpus, winning 42 of 42 paired rounds, with a 7.1% smaller peak RSS. Most of
-that is the two process-level mechanisms: the same bytes with both switches off (stock exit, stock
-collector) save 13.1% on six paired rounds, which is the lint-time part. The table below gives both numbers
-for every Python version. The judge result is `reviews/RC2/RC2-REPORT.md` (confirmation section); the
-machine-readable receipt is benchmark job `b404ec9d293a4eab87685f0b954dd419`.
+249-file, seven-phase league corpus, winning 42 of 42 paired rounds, with a **20.3% smaller peak RSS**; all 890
+of 890 phase outputs matched the stock oracle. Against the previous release (RC2, `+league.2`) the same run
+measured 6.61% less time (42/42) and 14.2% less peak memory. The same bytes with both process-level switches off
+(stock exit, stock collector) save 27.6% on six paired rounds — the lint-time part. The table below gives both
+numbers for every Python version. Machine-readable receipt: benchmark job `3d25440d3ef941ee8f881f2039be8603`
+(`reviews/RELEASE-GATES-V3/confirmation-v3.json`).
 
-Both packages carry a PEP 440 local version label (`+league.2`). Nothing about the import names, the
+Both packages carry a PEP 440 local version label (`+league.3`). Nothing about the import names, the
 console scripts or the configuration model changes.
 
 **What "stock" means here.** The build is cut from upstream `main` at astroid `b5051ff1` and pylint `68f02810`
@@ -25,16 +23,16 @@ pylint 4.0.x you also receive upstream's changes since that release; the league'
 `CHANGES.md` and `series/`.
 
 **Platforms.** All measurements are Linux x86-64 (the box described under Method). The wheels are pure Python
-(`py3-none-any`). On Windows 10 with CPython 3.14.0 a fresh venv install of these wheels passed a smoke test:
+(`py3-none-any`). On Windows 10 with CPython 3.14.0 a fresh venv install of the wheels passed a smoke test:
 both `pylint` and `python -m pylint` report the league versions with exit 0, and linting a 300-line file
-produced identical messages and exit status at the defaults, with `--fast-exit=no --gc-multiple=1`, and with
-`PYLINT_FAST_EXIT=0 PYLINT_GC_MULTIPLE=1`. No Windows or macOS timing is claimed.
+produced identical messages and exit status at the defaults and with both switches off. No Windows or macOS
+timing is claimed.
 
 ## Install
 
 ```console
-python -m pip install --find-links "https://OWNER.github.io/REPOSITORY/find-links/" "astroid==4.4.0.dev0+league.2"
-python -m pip install --find-links "https://OWNER.github.io/REPOSITORY/find-links/" "pylint==4.1.0.dev0+league.2"
+python -m pip install --find-links "https://slopdealer.github.io/Dealer-Style-Pylint/wheels/find-links/" "astroid==4.4.0.dev0+league.3"
+python -m pip install --find-links "https://slopdealer.github.io/Dealer-Style-Pylint/wheels/find-links/" "pylint==4.1.0.dev0+league.3"
 ```
 
 Install both, as a pair; the Pylint wheel pins the matching Astroid wheel exactly. `INSTALL.md` has the
@@ -43,8 +41,9 @@ tree and are byte-identical:
 
 | wheel | SHA-256 |
 |---|---|
-| `astroid-4.4.0.dev0+league.2-py3-none-any.whl` | `74500fd8a370a9efa330ad848a686c9bc728a12020a962239c29c309c3749e75` |
-| `pylint-4.1.0.dev0+league.2-py3-none-any.whl` | `9a6718f1dacf6b3fec59ef2638bf8b9cb9eb415c45609e25a181ef8a2c53c650` | Fresh `uv` installs on CPython 3.11,
+| `astroid-4.4.0.dev0+league.3-py3-none-any.whl` | `13c1050e907523251204af121ed2ed14ae1142b251024bd6fc74e6c07ae5bdd3` |
+| `pylint-4.1.0.dev0+league.3-py3-none-any.whl` | `55d6c0090e594c50fcfe5c869327e21cc9a5f7aea5fdda3892f83987b900fe0f` |
+Fresh `uv` installs on CPython 3.11,
 3.13 and 3.14 ran the seven corpus phases through both `pylint` and `python -m pylint` with 42/42
 normalized message, statistics and exit-code comparisons equal to stock (`wheels/receipts/`).
 
@@ -96,16 +95,16 @@ change and every stated contract in this release.
 
 | Entry point | Fast exit | Pacing | Measured saving vs stock |
 |---|---|---|---|
-| `python -m pylint` | yes, when the interpreter launched the module | yes | 43.67% whole-command, 42/42, CPython 3.14 (judge, 42 rounds) |
-| installed `pylint` console script | yes: the script routes through the process-owning module boundary (`pylint._console`) with the same guards | yes | **37.64%** whole-command vs stock's installed console script, 6/6 (six rounds, fresh venvs; table below) |
+| `python -m pylint` | yes, when the interpreter launched the module | yes | **48.34%** whole-command, 42/42, CPython 3.14 (judge, 42 rounds) |
+| installed `pylint` console script | yes: the script routes through the process-owning module boundary (`pylint._console`) with the same guards | yes | **43.09%** whole-command vs stock's installed console script, 6/6 (six rounds, fresh venvs; table below) |
 | `run_pylint()` / `pylint.lint.Run(...)` from your own code | no (never armed for callers) | yes, for the duration of the command | lint-time saving only; no separate number claimed |
 
 Installed wheels in fresh venvs (stock installed from the pinned upstream trees), six paired seven-phase rounds, CPU 42, output identical across all four arms and every round: yes:
 
 | entry point (installed) | stock median | league median | saved | wins | peak RSS vs stock |
 |---|---:|---:|---:|---:|---:|
-| `pylint` console script | 42.639 s | 26.588 s | **37.64%** | 6/6 | +6.8% smaller |
-| `python -m pylint` | 42.735 s | 23.971 s | **43.89%** | 6/6 | +6.8% smaller |
+| `pylint` console script | 42.682 s | 24.312 s | **43.09%** | 6/6 | 19.7% smaller |
+| `python -m pylint` | 42.685 s | 22.367 s | **47.66%** | 6/6 | 20.1% smaller |
 
 The console script gets the same treatment because the wheel's entry point is defined as the owned module
 route rather than the public `run_pylint` function; the 21-case console boundary witness (RECORD ownership,
@@ -118,47 +117,48 @@ whole-command with the release defaults / the same bytes with both switches off:
 
 | CPython | Suites vs stock | Whole-command saved | Switches-off saved | Peak RSS vs stock |
 |---|---|---:|---:|---:|
-| 3.10.21 | identical | 12.76% (6/6) | 12.49% (6/6) | **6.8% larger** |
-| 3.11.16 | identical | 31.15% (6/6) | 12.01% (6/6) | 4.1% smaller |
-| 3.12.14 | identical | 33.15% (6/6) | 12.11% (6/6) | 7.1% smaller |
-| 3.13.15 | identical | 36.32% (6/6) | 14.35% (6/6) | 5.3% smaller |
-| 3.14.0 | identical | 45.61% (6/6); **43.67% on the judge's 42 rounds** | 13.11% (6/6) | 5.6% smaller (7.1% on the judge) |
+| 3.10 | identical | 20.55% (6/6) | 20.47% (6/6) | 17.3% smaller |
+| 3.11 | identical | 38.48% (6/6) | 26.98% (6/6) | 20.5% smaller |
+| 3.12 | identical | 41.28% (6/6) | 29.06% (6/6) | 21.7% smaller |
+| 3.13 | identical | 45.13% (6/6) | 30.66% (6/6) | 20.5% smaller |
+| 3.14.0 | identical | 47.97% (6/6); **48.34% on the judge's 42 rounds** | 27.65% (6/6) | 18.7% smaller (20.3% on the judge) |
 
-"Identical" means the full astroid and pylint upstream suites give the same pass/fail set as stock on that
-interpreter, after the two documented pyreverse fixture refreshes (`reviews/RELEASE-GATES/version-matrix.md`).
-The 3.11–3.13 rows come from the per-version instrument on the release bytes (`reviews/RC2/timing-final-ver.txt`);
-the 3.10 and 3.14 rows from the version-matrix gate.
+"Identical" means the full astroid and pylint upstream suites give the same pass/fail and collection set as
+stock on that interpreter, after the two documented pyreverse fixture refreshes
+(`reviews/RELEASE-GATES-V3/version-matrix-v3/`). All rows are from the version-matrix gate on the V3 bytes.
 
-Reading the table: fast exit is armed on CPython 3.11–3.14 and collector pacing on 3.14 only; on 3.10 the
-saving is the lint-time part alone. Each 3.11–3.13 row was witnessed on that interpreter: seven-phase parity
-equal to stock, no cyclic-finalizer event at the default, the finalizer restored by `PYLINT_FAST_EXIT=0`, the
-raw-exec wrapper keeping its own exit status. **CPython 3.10:** diagnostics and suites are identical and the
-command is 12.8% faster, but peak memory grows by 6.8% on this corpus (measured, not explained; the earlier
-validation of the unrepaired tree saw 2.4%). If memory matters more than time on 3.10, stay on stock there.
+Reading the table: fast exit is armed on CPython 3.11–3.14 and collector pacing on 3.14 only; on 3.10 neither
+runs, so its row is the lint-time part alone. The V3 dependency-build diet (lazy dependency bodies, generated-
+source templates) works on every version, which is why the switches-off column rose by 8–17 points over RC2
+and why peak memory is now below stock everywhere, **including 3.10** (RC2 grew 6.8% there; that caveat is
+gone).
 
 ## Plugins, parallel jobs and modes
 
-On the installed wheels (`reviews/RELEASE-GATES/plugins-modes.md`): pylint-django on Django, pylint-celery
-on Celery and a custom transform-plus-inference-tip plugin all produce output identical to stock at both entry
-points (8 of 8 rounds each); persistent mode cold and warm, single-file runs and `pylint --version` match; the
-lifecycle matrix (coverage, runpy wrappers, embedders, a live thread, pytest-pylint, pre-commit, JSON2 to a
-file) passes 39 of 39 cells at the defaults and with each opt-out form. Two known limitations, both shared
-with stock: `--jobs=4` output for the web and Werkzeug phases is not byte-identical from run to run inside
-either tree (the parallel scheduler orders some messages differently), and pylint-pytest's JSON2 serialization
-fails identically on stock and on this build.
+On the installed `+league.3` wheels (`reviews/RELEASE-GATES-V3/plugins-modes-v3b/`): pylint-django on Django,
+pylint-celery on Celery and a custom transform-plus-inference-tip plugin all produce output identical to stock
+at both entry points (8 of 8 rounds each); persistent mode cold and warm (48 + 48 runs), single-file runs and
+`pylint --version` match; the lifecycle matrix (coverage, runpy wrappers, embedders, a live thread,
+pytest-pylint, pre-commit, JSON2 to a file) passes 39 of 39 cells at the defaults and with each opt-out form.
+Full Django under `--jobs=4` is identical to stock (14,759 messages, same normalized hash, two rounds each on
+the installed wheel). The gate first reported a difference there; it came from the gate's own harness giving
+the release arm an extra directory with PyYAML on its import path (`django-jobs4-resolution.md`). Two known
+limitations, both shared with stock: `--jobs=4` output for the web and Werkzeug phases is not byte-identical
+from run to run inside either tree (the parallel scheduler orders some messages differently), and
+pylint-pytest's JSON2 serialization fails identically on stock and on this build.
 
 ## Other projects
 
 Django, SciPy, pydantic and Ansible slices, twelve balanced paired rounds each, `python -m pylint`, CPython 3.14
-(`reviews/RELEASE-GATES/third-corpus.md`): every one of the 312 processes produced output identical to stock
-after normalization, and the combined slice saved **48.1% whole-command / 39.8% with the exit shortcut off**,
-12 of 12 rounds each. SciPy's peak RSS at the release defaults is 2.5% *below* stock (the 10× pacing choice was
-made on this project; 50× would have tripled it).
+(`reviews/RELEASE-GATES-V3/third-corpus-v3/`): all 24 preflight and 288 timed processes produced output identical
+to stock after normalization, and the combined slice saved **57.2% whole-command / 50.8% with the exit shortcut
+off**, 12 of 12 rounds each. Per project: Django 46.1%, SciPy 60.8%, pydantic 40.9%, Ansible 39.0%. SciPy's peak
+RSS at the release defaults is 11.8% *below* stock.
 
-**pandas.** The unrepaired incumbent emitted a false `comparison-with-callable` on `pandas/core`; this release
-emits exactly stock's messages on the pandas files we checked (dtypes, indexes, internals: 599 of 599 identical). One
-incumbent mechanism that skipped an inference whose value was unread was reverted for this, because the skipped
-inference's side effects changed what a later checker saw. That class of change is called out in `CHANGES.md`.
+**pandas.** An earlier incumbent emitted a false `comparison-with-callable` on `pandas/core`; this release emits
+exactly stock's messages on the pandas files we checked (500 of 500 identical). One incumbent mechanism that
+skipped an inference whose value was unread was reverted for this, because the skipped inference's side effects
+changed what a later checker saw. That class of change is called out in `CHANGES.md`.
 
 ## What is in the tree
 
@@ -168,6 +168,13 @@ the 20-case maintainer witness matrix (`reviews/semantic/`):
 - **Process exit** (above). Interpreter finalisation was 27–50% of the wall time of a pylint command on
   this corpus after the result had already been written.
 - **Collector pacing** (above). The web phase ran 871 young collections at stock settings.
+- **Dependency-build diet (V3).** Every run rebuilds the standard-library and site-packages modules the
+  linted code imports (27% of the command on this corpus), and most of their function bodies are never read.
+  Function bodies of non-target modules whose rebuild has no outside effect are built and transformed on
+  first read, with the transform set as it was at build time; identical brain-generated source (namedtuple,
+  enum, typing) is re-issued from a recorded, never-exposed template instead of re-parsed. Fully built, the
+  trees are identical to stock node for node (636 stdlib modules; 548 generated texts on 3.11–3.14). Worth
+  +5.8% on its own, with 14% less peak memory.
 - **Ancestry memo.** A context-free MRO memo that validates its inputs on every hit and refuses
   chain-dependent stores; the exception-subclass answer is derived from it.
 - **Rare-node module summaries.** Per-module bits recording whether `Global`/`Nonlocal`/`Fixme`-relevant
@@ -202,10 +209,10 @@ Per-version and gate timings use the same phases and the same paired method at s
 ## Upstream path
 
 `series/` holds a mechanism-per-patch series from stock (58 patches, `series/README.md`, `APPLY.md`,
-`PR-ORDER.md`), plus `0059-rc-safe-repair.patch` and `0060-rc2-sound-recovery.patch` which carry the
-release repairs on top, and `stock-to-rc2-packages.patch`, the single package-only diff from pinned stock
-to the released bytes. The console entry-point change is packaging metadata (`wheels/receipts/
-console-entry-point.patch`), not source.
+`PR-ORDER.md`), plus `0059-rc-safe-repair.patch`, `0060-rc2-sound-recovery.patch` and
+`0061-v3-dependency-build-diet.patch`, which carry the release repairs and the V3 mechanisms on top, and
+`stock-to-v3-packages.patch`, the single package-only diff from pinned stock to the released bytes. The console
+entry-point change is packaging metadata (`wheels/receipts/console-entry-point.patch`), not source.
 
 ## Closed registry: what did not work
 
@@ -225,6 +232,10 @@ impossible.
 | Patch 0021 protocol-return inference | +2.05% but a false positive on pandas from an inference-cache side effect |
 | Console-exit shim in source only | fails ownership/exit-status witnesses; delivered as packaging metadata instead |
 | Parallel `--jobs` and warm persistent runs as optimisation targets | out of scope of the judge's instrument; recorded for a later season |
+| Deferring build-time attribute-store registration in dependency modules (V3 attempt) | would have cleared 50% (+5.55% ceiling), but 8.8% of stores register differently when run later; left out |
+| Deferring `self.x`-only methods / lazily parsing unread bodies (V3) | sound but slower (−0.7% / −2.2%) |
+| Pickled cross-run AST cache | 490 MB and 10.8 s to load against 1.2 s to build |
+| CPython 3.14 JIT, `-O`, collector fully off | −1.0%, 0.0%, +0.2% |
 
 Full registry with receipts: `reviews/`.
 
@@ -237,8 +248,9 @@ found season by season at one to three percent each. The large step came when th
 the boundaries of the process rather than its middle: interpreter teardown turned out to be a third to a
 half of the command. The general lesson is written up as `doctrine/MAP-DOCTRINE.md`. A maintainer-style
 review then found that ten of the incumbent's mechanisms were unsound; this release keeps only what
-survived that review or was repaired to survive it, and re-measured the result honestly (it is about six
-percent slower than the unrepaired incumbent).
+survived that review or was repaired to survive it. V3 then re-profiled the repaired tree, found that a
+quarter of the command was rebuilding dependency modules nobody reads, and recovered more than the repair had
+cost: the released bytes are faster than the unrepaired incumbent.
 
 ## Reproduce
 
@@ -257,10 +269,11 @@ and the median of per-round percentages.
 
 ## Receipts
 
-- Confirmation and recovery record: `reviews/RC2/`
+- V3 confirmation and gates: `reviews/RELEASE-GATES-V3/`; V3 mechanism reports: `reviews/V3/`
+- RC2 confirmation and recovery record: `reviews/RC2/`
 - Behaviour changes and contracts: `CHANGES.md`
 - Maintainer semantic review and witness harness: `reviews/semantic/`
-- Release gates on the exact bytes: `reviews/RELEASE-GATES/`
+- RC2 release gates: `reviews/RELEASE-GATES/`
 - Earlier validation of the unrepaired tree: `reviews/RELEASE-2/`, safe repair: `reviews/RELEASE-RC/`
 - Season reviews (S023–S026): `reviews/`
 - Search doctrine: `doctrine/MAP-DOCTRINE.md`

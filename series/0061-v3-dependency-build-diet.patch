@@ -1,0 +1,1284 @@
+diff -ruN a/astroid/astroid/_lazy_body.py b/astroid/astroid/_lazy_body.py
+--- a/astroid/astroid/_lazy_body.py	1970-01-01 08:00:00.000000000 +0800
++++ b/astroid/astroid/_lazy_body.py	2026-09-23 22:29:30.785430500 +0800
+@@ -0,0 +1,516 @@
++# Licensed under the LGPL: https://www.gnu.org/licenses/old-licenses/lgpl-2.1.en.html
++# For details: https://github.com/pylint-dev/astroid/blob/main/LICENSE
++# Copyright (c) https://github.com/pylint-dev/astroid/blob/main/CONTRIBUTORS.txt
++
++"""Deferred ``FunctionDef`` bodies for imported dependency modules.
++
++Off by default.  Pylint's sequential ``check`` turns it on for the duration of
++one run, naming its own lint targets as files that stay fully eager
++(``configure``).  Nothing in astroid's own API or test-suite paths defers.
++
++Contract, at the point of use (every clause has a witness in RECOVERY.md):
++
++* Scope.  Only modules built by ``AstroidBuilder.file_build`` from a path that
++  is not a lint target, with transforms applied, and only while the live
++  transform registry is *exactly* the bundled-brain registry recorded by
++  ``TransformVisitor.mark_builtin_transform_callbacks`` (identity of every
++  registered ``(transform, predicate)`` entry, see ``registry_is_stock``).  A
++  plugin that registers anything before the build makes the build eager.
++* What is deferred.  For an eligible ``FunctionDef``/``AsyncFunctionDef`` the
++  rebuilder builds decorators, arguments, returns, position and docstring as
++  usual and parks the body's raw ``ast`` statements.  ``body`` and ``locals``
++  are then absent from the instance ``__dict__``; the first read of either one
++  through ordinary attribute access (``FunctionDef.__getattr__``) rebuilds the
++  body with the same rebuilder, so *every* public observer -- ``.body``,
++  ``.locals``, ``get_children``, ``nodes_of_class``, ``__getitem__``, lookups,
++  ``infer_call_result``, ``is_generator``, ``repr_tree`` -- sees the eager
++  tree.  Only a direct ``__dict__``/``vars()`` read, ``copy.copy`` of a still
++  pending node, or ``object.__getattribute__`` can see the parked state.
++* Transforms.  The module's own build walk skips a parked body (it is the only
++  reader recognised as such: ``TransformVisitor._visit`` of the build's visitor
++  on that node, see ``_LazyBody.resolve``).  A body materialised before the walk
++  reaches it is only rebuilt, and the walk then transforms it in place, as the
++  eager walk would.  A body materialised after the walk passed it is rebuilt and
++  then transformed by a visitor holding a *snapshot* of the bundled registry,
++  i.e. the registry that was live at build time.  Registry changes after the
++  build therefore never reach an old body (stock: they never do either).
++* Eligibility (``scan``), all decided from the raw ``ast`` before building:
++  anything the eager rebuild of a body records *outside* the function keeps the
++  function eager -- ``global`` (module locals), attribute stores
++  (``_delayed_assattr`` -> ``instance_attrs``/foreign ``locals``), ``from``
++  imports (post-build ``add_from_names_to_locals`` ordering) and PEP 695 type
++  parameters (``locals`` insertion order).  ``With``/``Nonlocal`` presence is
++  recorded on the module at build time, so ``Module.has_*_node`` equals eager.
++* Residual, not a node-state difference: stock callbacks on a deferred body run
++  at first access instead of during the build.  Their side effects that are not
++  on the body itself -- predicates' inference (which may build other modules
++  into ``astroid_cache``), ``_invalidate_cache`` clears, the timing of
++  ``Module.rare_nodes_recorded`` retirement -- move with them.  Stock already
++  builds modules and clears the inference cache in the middle of linting
++  whenever an import is first inferred.  RecursionError headroom at
++  materialisation depends on the depth of the access, as stock's already
++  depends on the depth of the inference that first imports a module.
++"""
++
++from __future__ import annotations
++
++import ast
++import os
++import re
++import sys
++from bisect import bisect_left
++from collections import defaultdict
++
++ENABLED = False
++EAGER_FILES: frozenset[str] = frozenset()
++
++# Counters for the census (cheap ints; never read by astroid itself).
++STATS = {"deferred": 0, "materialised": 0, "ineligible": 0}
++
++
++def _norm(path: str) -> str:
++    return os.path.normcase(os.path.abspath(path))
++
++
++def configure(enabled: bool, eager_files=()) -> None:
++    """Turn deferral on/off; *eager_files* are lint targets (never deferred)."""
++    global ENABLED, EAGER_FILES
++    EAGER_FILES = frozenset(_norm(p) for p in eager_files)
++    ENABLED = bool(enabled)
++
++
++def registry_is_stock(visitor) -> bool:
++    """Whether the live registry is exactly the recorded bundled one.
++
++    Identity of every registered callable, bucket by bucket; an empty bucket
++    is the same as an absent one (``defaultdict`` creates empty buckets on
++    lookup).  Any other shape -- a replaced ``transforms`` mapping, a plugin
++    entry, a removed entry, a reordered bucket -- answers False.
++    """
++    snapshot = visitor.__dict__.get("_lazy_stock_snapshot")
++    if snapshot is None:
++        return False
++    live = visitor.__dict__.get("transforms")
++    if type(live) is not defaultdict:
++        return False
++    seen = 0
++    for cls, bucket in live.items():
++        if not bucket:
++            continue
++        items = snapshot.get(cls)
++        if items is None or len(items) != len(bucket):
++            return False
++        for a, b in zip(bucket, items):
++            # Entry tuples compare by the identity of their two callables: a
++            # re-registration of the very same callbacks is the same registry.
++            if a is not b and (
++                type(a) is not tuple
++                or len(a) != 2
++                or a[0] is not b[0]
++                or a[1] is not b[1]
++            ):
++                return False
++        seen += 1
++    return seen == len(snapshot)
++
++
++def snapshot_visitor(visitor):
++    """A visitor carrying the recorded bundled registry (one per recording)."""
++    sv = visitor.__dict__.get("_lazy_snapshot_visitor")
++    if sv is None:
++        from astroid.transforms import (  # pylint: disable=import-outside-toplevel
++            TransformVisitor,
++            _TransformBucket,
++        )
++
++        sv = TransformVisitor()
++        for cls, items in visitor._lazy_stock_snapshot.items():
++            sv.transforms[cls] = _TransformBucket(items)
++        sv._call_node_class = visitor._call_node_class
++        sv._builtin_transform_callbacks = visitor._builtin_transform_callbacks
++        sv._builtin_callback_ids = visitor._builtin_callback_ids
++        visitor._lazy_snapshot_visitor = sv
++    return sv
++
++
++class LazyModule:
++    """Per-module build context shared by that module's parked bodies."""
++
++    __slots__ = (
++        "rebuilder",
++        "walk_visitor",
++        "snapshot_visitor",
++        "pending",
++        "type_comments",
++        "index",
++    )
++
++    def __init__(self, rebuilder, walk_visitor, snap_visitor, type_comments) -> None:
++        self.rebuilder = rebuilder
++        self.walk_visitor = walk_visitor
++        self.snapshot_visitor = snap_visitor
++        self.pending = 0
++        # The ``type_comments`` mode of the module's successful parse, which a
++        # re-parse must repeat.
++        self.type_comments = type_comments
++        self.index: _SourceIndex | None = None
++
++    def source_index(self) -> _SourceIndex:
++        index = self.index
++        if index is None:
++            index = self.index = _SourceIndex(self.rebuilder._data)
++        return index
++
++
++# The ``for`` words of a module's text, i.e. the matches of ``\bfor\b``.  The
++# pattern is spelled with the literal ``f`` first so the regex engine can use
++# its literal-prefix search instead of testing a word boundary at every
++# position (about 19x faster on the stdlib; the boundary scan was the dominant
++# cost of ``_SourceIndex``).  Equivalence: ``\b`` before a word character
++# ``f`` holds exactly when the preceding character is not ``\w`` (or there is
++# none), which is what ``(?<!\wf)`` asserts once ``f`` has matched; the match
++# start is the ``f`` in both spellings, so the offsets are identical.  Checked
++# against the old spelling on every stdlib, dependency and corpus file of the
++# measurement box (``rc2/work-A2/scripts/forcheck.py``).
++_FOR_RE = re.compile(r"f(?<!\wf)or\b")
++
++_A = ast
++_SIMPLE = frozenset(
++    (
++        _A.Expr,
++        _A.Return,
++        _A.Pass,
++        _A.Raise,
++        _A.Break,
++        _A.Continue,
++        _A.Assert,
++        _A.Delete,
++        _A.Import,
++    )
++)
++if sys.version_info >= (3, 12):
++    _SIMPLE = _SIMPLE | frozenset((_A.TypeAlias,))
++_TRY = (_A.Try, _A.TryStar) if sys.version_info >= (3, 11) else (_A.Try,)
++
++
++def _target_stores_attr(target) -> bool:
++    cls = type(target)
++    if cls is _A.Name or cls is _A.Subscript:
++        return False
++    if cls is _A.Attribute:
++        return True
++    if cls is _A.Tuple or cls is _A.List:
++        for elt in target.elts:
++            if _target_stores_attr(elt):
++                return True
++        return False
++    if cls is _A.Starred:
++        return _target_stores_attr(target.value)
++    return True  # unknown target shape: stay eager
++
++
++class _SourceIndex:
++    """Per-module offsets of lines and of ``for`` words, built on first scan."""
++
++    __slots__ = ("text", "line_starts", "fors")
++
++    def __init__(self, lines) -> None:
++        self.text = text = "\n".join(lines)
++        starts = [0]
++        total = 0
++        for line in lines:
++            total += len(line) + 1
++            starts.append(total)
++        self.line_starts = starts
++        self.fors = [m.start() for m in _FOR_RE.finditer(text)]
++
++
++_IN_RE = re.compile(r"\bin\b")
++# A comprehension target spelled with none of these characters is a list of
++# plain (possibly starred) names, so it cannot store an attribute.
++_TARGET_UNSAFE = re.compile(r"[.\[\](){}#'\"\\]")
++
++
++def scan(index: _SourceIndex, fn: ast.FunctionDef, body: list) -> int | None:
++    """Return rare-node flags (1 = With, 2 = Nonlocal) or None if ineligible.
++
++    Exact for attribute stores.  Statement targets are checked directly.  The
++    only expression-level store position is a comprehension target, and every
++    comprehension contributes a ``for`` word to the function's source span:
++    when the span holds no more ``for`` words than ``For`` statements there is
++    no comprehension; otherwise each ``for`` word's text up to the next ``in``
++    word must be plain names (``_TARGET_UNSAFE``), or the body is walked in
++    full.  ``Global`` and ``ImportFrom`` are statements, so the statement walk
++    (which enters nested functions and classes) sees every one of them.
++    """
++    first = body[0].lineno
++    last = fn.end_lineno
++    if first is None or last is None:
++        return None
++    flags = 0
++    fors = 0
++    stack = list(body)
++    pop = stack.pop
++    extend = stack.extend
++    simple = _SIMPLE
++    while stack:
++        s = pop()
++        cls = type(s)
++        if cls in simple:
++            continue
++        if cls is _A.Assign:
++            for t in s.targets:
++                if _target_stores_attr(t):
++                    return None
++        elif cls is _A.If or cls is _A.While:
++            extend(s.body)
++            extend(s.orelse)
++        elif cls is _A.AugAssign or cls is _A.AnnAssign:
++            if _target_stores_attr(s.target):
++                return None
++        elif cls is _A.For or cls is _A.AsyncFor:
++            fors += 1
++            if _target_stores_attr(s.target):
++                return None
++            extend(s.body)
++            extend(s.orelse)
++        elif cls in _TRY:
++            extend(s.body)
++            for h in s.handlers:
++                extend(h.body)
++            extend(s.orelse)
++            extend(s.finalbody)
++        elif cls is _A.With or cls is _A.AsyncWith:
++            flags |= 1
++            for item in s.items:
++                if item.optional_vars is not None and _target_stores_attr(
++                    item.optional_vars
++                ):
++                    return None
++            extend(s.body)
++        elif cls is _A.FunctionDef or cls is _A.AsyncFunctionDef or cls is _A.ClassDef:
++            extend(s.body)
++        elif cls is _A.Match:
++            for case in s.cases:
++                extend(case.body)
++        elif cls is _A.Nonlocal:
++            flags |= 2
++        else:
++            # ImportFrom, Global, and any statement class not listed above.
++            return None
++    starts = index.line_starts
++    lo = bisect_left(index.fors, starts[first - 1])
++    hi = bisect_left(index.fors, starts[last] if last < len(starts) else len(index.text) + 1)
++    if hi - lo == fors:
++        return flags
++    text = index.text
++    search_in = _IN_RE.search
++    unsafe = _TARGET_UNSAFE.search
++    for offset in index.fors[lo:hi]:
++        pos = offset + 3
++        found = search_in(text, pos)
++        if found is None or unsafe(text, pos, found.start()) is not None:
++            break
++    else:
++        return flags
++    for stmt in body:
++        for sub in ast.walk(stmt):
++            if type(sub) is _A.Attribute and type(sub.ctx) is _A.Store:
++                return None
++    return flags
++
++
++PRE = 0  # the module's build walk has not reached this body yet
++POST = 1  # the build walk passed it: materialising must also transform
++
++
++class LazyBody:
++    """A parked body: where its statements are, plus the locals the header made.
++
++    The raw ``ast`` statements are normally not kept (they would outlive the
++    build as garbage-collected containers): the body is re-parsed from the
++    module's source lines on materialisation and checked against a fingerprint
++    of the original statements (class and four positions of every top-level
++    statement).  Any mismatch -- tab/indentation quirks, lone carriage returns
++    -- falls back to re-parsing the whole module exactly as the build did and
++    taking the function by its position.  When the body does not start on a
++    line of its own, the raw statements are kept instead.
++    """
++
++    __slots__ = ("module", "node", "stmts", "span", "fp", "anchor", "locals", "phase")
++
++    def __init__(self, module: LazyModule, node, locals_: dict) -> None:
++        self.module = module
++        self.node = node
++        self.stmts = None
++        self.span = None
++        self.fp = None
++        self.anchor = None
++        self.locals = locals_
++        self.phase = PRE
++
++    def resolve(self, fn, name: str, caller):
++        """Serve a read of ``fn.body``/``fn.locals`` (``__getattr__`` only)."""
++        module = self.module
++        if (
++            name == "body"
++            and self.phase == PRE
++            and caller is not None
++            and caller.f_code is _VISIT_CODE
++        ):
++            f_locals = caller.f_locals
++            if f_locals.get("node") is fn and f_locals.get("self") is module.walk_visitor:
++                # The build walk's own field read: leave the body parked and
++                # remember that the walk has passed it. ``[]`` visits to
++                # ``[]`` and the walk writes nothing back.
++                self.phase = POST
++                return []
++        node = self.node
++        if fn is not node:
++            # A shallow copy (``copy.copy``) of a parked node shares this
++            # state. Eagerly, such a copy shares the original's ``body`` list
++            # and ``locals`` dict, so serve exactly those.
++            if "_lazy_body" in node.__dict__:
++                self.materialise(node)
++            fd = fn.__dict__
++            fd.pop("_lazy_body", None)
++            fd["body"] = node.__dict__["body"]
++            fd["locals"] = node.__dict__["locals"]
++            return fd[name]
++        self.materialise(fn)
++        return fn.__dict__[name]
++
++    def _statements(self, lines, type_comments: bool) -> list:
++        stmts = self.stmts
++        if stmts is not None:
++            return stmts
++        first, last = self.span
++        try:
++            # Blank lines put the ``if 1:`` wrapper on the line before the
++            # body, so every position comes out as in the module's own parse.
++            tree = ast.parse(
++                "\n" * (first - 2)
++                + "if 1:\n"
++                + "\n".join(lines[first - 1 : last])
++                + "\n",
++                type_comments=type_comments,
++            )
++            stmts = tree.body[0].body
++            if _fingerprint(stmts) == self.fp:
++                return stmts
++        except (SyntaxError, ValueError, MemoryError, RecursionError):
++            pass
++        # Exact fallback: the build's own parse of the whole module.
++        tree = ast.parse("\n".join(lines) + "\n", type_comments=type_comments)
++        lineno, col = self.anchor
++        for sub in ast.walk(tree):
++            if (
++                type(sub) in _FUNCTION_TYPES
++                and sub.lineno == lineno
++                and sub.col_offset == col
++            ):
++                stmts = sub.body
++                if (
++                    stmts
++                    and isinstance(stmts[0], ast.Expr)
++                    and isinstance(stmts[0].value, ast.Constant)
++                    and isinstance(stmts[0].value.value, str)
++                ):
++                    stmts = stmts[1:]  # the rebuilder's ``_get_doc``
++                if _fingerprint(stmts) == self.fp:
++                    STATS["reparse_fallback"] = STATS.get("reparse_fallback", 0) + 1
++                    return stmts
++        raise AssertionError("deferred body not found in its module source")
++
++    def materialise(self, fn) -> None:
++        fd = fn.__dict__
++        # Order matters: the state leaves the instance first, so a re-entrant
++        # read during the rebuild or the transforms sees ordinary attributes.
++        del fd["_lazy_body"]
++        fd["locals"] = self.locals
++        module = self.module
++        rb = module.rebuilder
++        stmts = self._statements(rb._data, module.type_comments)
++        saved = rb._global_names, rb._lazy_module
++        rb._global_names = [{}]
++        rb._lazy_module = None
++        try:
++            body = [rb.visit(child, fn) for child in stmts]
++        finally:
++            rb._global_names, rb._lazy_module = saved
++        fd["body"] = body
++        self.stmts = None
++        module.pending -= 1
++        if module.pending == 0:
++            # Last parked body of the module: release the source lines, as the
++            # eager ``_post_build`` does after construction.
++            rb._data = None
++            rb._visit_meths.clear()
++            module.rebuilder = None
++            module.index = None
++        STATS["materialised"] += 1
++        if self.phase == POST:
++            visitor = module.snapshot_visitor
++            visited = visitor._visit_generic(body)
++            if visited != body:
++                fn.body = visited
++
++
++_FUNCTION_TYPES = (ast.FunctionDef, ast.AsyncFunctionDef)
++
++
++def _fingerprint(stmts) -> tuple:
++    return tuple(
++        (
++            type(s),
++            s.lineno,
++            s.col_offset,
++            s.end_lineno,
++            s.end_col_offset,
++            len(getattr(s, "decorator_list", ())),
++        )
++        for s in stmts
++    )
++
++
++def defer(fn, ast_fn, stmts: list, module: LazyModule, lines) -> None:
++    fd = fn.__dict__
++    state = LazyBody(module, fn, fd.pop("locals"))
++    first = stmts[0]
++    # A decorated first statement starts at its first decorator's line.
++    decorators = getattr(first, "decorator_list", None)
++    start = decorators[0].lineno if decorators else first.lineno
++    line = lines[start - 1]
++    indent = len(line) - len(line.lstrip(" \t\f"))
++    if (
++        indent
++        and start >= 2
++        and first.col_offset == indent
++        and module.type_comments is not None
++    ):
++        state.span = (start, ast_fn.end_lineno)
++        state.fp = _fingerprint(stmts)
++        state.anchor = (ast_fn.lineno, ast_fn.col_offset)
++    else:
++        state.stmts = stmts
++    del fd["body"]
++    fd["_lazy_body"] = state
++    module.pending += 1
++    STATS["deferred"] += 1
++
++
++def _visit_code():
++    from astroid.transforms import (  # pylint: disable=import-outside-toplevel
++        TransformVisitor,
++    )
++
++    return TransformVisitor._visit.__code__
++
++
++_VISIT_CODE = None
++
++
++def init_visit_code() -> None:
++    global _VISIT_CODE
++    if _VISIT_CODE is None:
++        _VISIT_CODE = _visit_code()
+diff -ruN a/astroid/astroid/_source_templates.py b/astroid/astroid/_source_templates.py
+--- a/astroid/astroid/_source_templates.py	1970-01-01 08:00:00.000000000 +0800
++++ b/astroid/astroid/_source_templates.py	2026-09-23 22:29:30.782499200 +0800
+@@ -0,0 +1,422 @@
++# Licensed under the LGPL: https://www.gnu.org/licenses/old-licenses/lgpl-2.1.en.html
++# For details: https://github.com/pylint-dev/astroid/blob/main/LICENSE
++# Copyright (c) https://github.com/pylint-dev/astroid/blob/main/CONTRIBUTORS.txt
++
++"""Re-issue the rebuild of repeated *generated* source text.
++
++Brains synthesise small modules from source text (namedtuple classes, enum
++classes, ``typing`` stubs, ``_extract_single_node("tuple")`` ...) and build
++each one through ``AstroidBuilder.string_build`` -> ``_data_build`` ->
++``_post_build``.  The same text is built hundreds of times per run (a web
++lint builds ~3,100 generated modules from ~280 distinct texts).
++
++What is re-issued, and what is not
++-----------------------------------
++Only the pure front half of ``_data_build`` is re-issued: ``ast.parse`` plus
++``TreeRebuilder.visit_module`` for a text built with ``path=None``.  When the
++same ``(data, modname)`` pair is built a third time, the freshly rebuilt
++tree is recorded -- before ``_data_build`` returns it, i.e. before *any*
++caller, transform, ``_post_build`` step or inference has seen it -- as a
++flat *plan*: node classes, each node's attribute dict in its original key
++order with atomic values, and index references for node links and for the
++mutable containers (lists, dicts such as ``locals``/``globals`` including
++their aliasing, sets).  The plan holds no node and no mutable object of the
++tree.  Every later build of that pair instantiates a brand-new node graph
++from the plan: new node objects, new containers, the same field values,
++positions, parents, ``locals`` and rare-node flags that the rebuild just
++produced, plus the rebuilder's two hand-off lists (``ImportFrom`` nodes with
++their ``global`` name views, and delayed ``AssignAttr`` nodes) remapped onto
++the new nodes.  ``_post_build`` then runs on it exactly as for a fresh
++build: ``cache_module``, ``from``-import locals, delayed attribute
++assignment and the transform walk with whatever transforms are registered
++at that moment.  Nothing after the rebuild is memoised, so transforms,
++inference tips and every later mutation act on objects no other caller has.
++
++Contract (who can observe the difference, and the guard for each)
++------------------------------------------------------------------
++* The rebuild pipeline must be the one that produced the plan.  Each use is
++  declined -- the ordinary parse + rebuild runs -- unless ``ast.parse``,
++  ``builder._parse_string``, the ``rebuilder`` module namespace (tokenizer
++  hook included), the ``TreeRebuilder`` class dict and the ``astroid.nodes``
++  namespace are all still the objects snapshotted at import, and the builder
++  is exactly ``AstroidBuilder`` (a subclass may override any stage).
++* Parsing is otherwise side-effect free except for ``SyntaxWarning`` /
++  ``DeprecationWarning`` emission.  Texts that could warn during
++  ``ast.parse`` on CPython <= 3.14 (any backslash, any number token touching
++  a letter or underscore, any ``finally``) are never planned, so their
++  warnings are emitted on every build as before.  On an unknown future
++  version the mechanism is off.
++* Only plain, known value types are planned: nodes, ``list``/``dict``/
++  ``set``/``tuple`` containers and immutable atoms (``str``, numbers,
++  ``bytes``, ``None``, ``Ellipsis``, ``Position``, ``Context``, tuples of
++  atoms).  Any other value anywhere in the fresh tree marks the text
++  ineligible for the rest of the process.
++* Not reproduced, by design: a ``compile`` audit event per re-issued build
++  (audit hooks see one per build up to a text's plan); identity of
++  immutable atoms (a re-issued tree shares ``str``/``tuple``/``Position``
++  objects with its template, as fresh builds already share interned
++  strings); node constructors and ``postinit`` are not re-run (the rebuilder
++  already bypasses ``__init__`` for its hottest node types), so an in-place
++  patch of a node class method made *after* a text's plan is not
++  seen for that text; fewer Python frames are used than by a recursive
++  rebuild.
++* Memory: at most ``_MAX_KEYS`` distinct texts are tracked; plans are only
++  made for texts built at least ``_PLAN_AT`` times.
++
++Witnesses (``rc2/work-G/scripts`` in the league workspace):
++``witness_templates.py`` compares, for every generated text of the seven
++judge phases, a re-issued tree with a fresh rebuild as object graphs
++(classes, attribute order, values, positions, parent links, container
++aliasing such as ``globals is locals``, hand-off lists, no shared mutable
++object) and again after ``_post_build``; ``contract_witness.py`` checks
++isolation between re-issued trees, late transform registration, a patched
++rebuilder visitor / ``ast.parse`` / tokenizer, parse warnings on every
++build, and builder subclasses -- equal payloads under stock and this tree.
++"""
++
++from __future__ import annotations
++
++import ast
++import keyword
++import re
++import sys
++from types import EllipsisType, NoneType
++
++from astroid import nodes, rebuilder
++from astroid.const import Context
++from astroid.nodes.utils import Position
++
++_MAX_KEYS = 4096
++
++# Snapshots of everything a fresh rebuild dispatches through, taken at the
++# first generated build (``builder`` is imported while ``astroid.nodes`` is
++# still initialising, so import time is too early).  A plan is only made or
++# used while all of them are unchanged.
++_AST_PARSE = ast.parse
++_NEW = object.__new__
++_TREE_REBUILDER = rebuilder.TreeRebuilder
++_SNAPSHOT: tuple[dict, dict, dict] | None = None
++
++
++def _take_snapshot() -> tuple[dict, dict, dict]:
++    global _SNAPSHOT  # pylint: disable=global-statement
++    _SNAPSHOT = (
++        dict(vars(rebuilder)),
++        dict(vars(_TREE_REBUILDER)),
++        dict(vars(nodes)),
++    )
++    return _SNAPSHOT
++
++
++# Parser warnings on CPython 3.10-3.14: invalid escape sequences (need a
++# backslash), "invalid decimal literal" (a number token running into a
++# letter/underscore, e.g. ``1if``), and PEP 765 control flow in ``finally``.
++# Deliberately over-broad: it also rejects hex/exponent/complex literals and
++# matches inside strings and comments.
++_MAY_WARN = re.compile(r"\\|finally|(?<![^\W\d])\d[\w.]*[^\W\d]")
++ENABLED = sys.version_info < (3, 15)
++
++_ATOMS = frozenset(
++    {str, int, float, complex, bool, bytes, NoneType, EllipsisType, Position, Context}
++)
++
++# A plan is made from the ``_PLAN_AT``-th fresh build of a text: making one
++# costs about one or two rebuilds, and most texts built twice are never built
++# a third time.
++_PLAN_AT = 3
++_INELIGIBLE = "ineligible"
++# key -> fresh builds seen so far (int) | _INELIGIBLE | _Plan
++_STATE: dict[tuple[str, str], object] = {}
++
++
++class _Ineligible(Exception):
++    pass
++
++
++_SETATTR = object.__setattr__
++# attribute-name tuple -> function storing its arguments in that order
++_STORE_FUNCTIONS: dict[tuple[tuple[str, int], ...], object] = {}
++
++
++def _store_function(shape: tuple[tuple[str, int], ...]) -> object:
++    """Return ``f(obj, new, conts, a0, a1, ...)`` storing each field in order.
++
++    ``shape`` is ``((name, tag), ...)``: tag 0 stores ``ai`` itself, tag 1 the
++    node ``new[ai]``, tag 2 the container ``conts[ai]``.
++    """
++    function = _STORE_FUNCTIONS.get(shape)
++    if function is None:
++        if not all(n.isidentifier() and not keyword.iskeyword(n) for n, _ in shape):
++            raise _Ineligible
++        params = "".join(f", a{i}" for i in range(len(shape)))
++        lines = [f"def store(obj, new, conts{params}):"]
++        lines += [
++            f"    obj.{n} = " + ("a{0}", "new[a{0}]", "conts[a{0}]")[tag].format(i)
++            for i, (n, tag) in enumerate(shape)
++        ] or ["    pass"]
++        namespace: dict[str, object] = {}
++        exec(  # pylint: disable=exec-used
++            compile("\n".join(lines) + "\n", "<astroid source template>", "exec"),
++            namespace,
++        )
++        function = _STORE_FUNCTIONS[shape] = namespace["store"]
++    return function
++
++
++def _is_data_descriptor(cls: type, name: str) -> bool:
++    """Whether a store to ``name`` would go through a class-level ``__set__``."""
++    for klass in cls.__mro__:
++        if name in klass.__dict__:
++            return hasattr(type(klass.__dict__[name]), "__set__")
++    return False
++
++
++def _is_atom(value: object) -> bool:
++    t = type(value)
++    if t in _ATOMS:
++        return True
++    if t is tuple or t is frozenset:
++        return all(_is_atom(v) for v in value)  # type: ignore[attr-defined]
++    return False
++
++
++def pipeline_unchanged(parse_string: object, stock_parse_string: object) -> bool:
++    """True while every hook a fresh rebuild would go through is the stock one."""
++    snapshot = _SNAPSHOT or _take_snapshot()
++    return (
++        parse_string is stock_parse_string
++        and ast.parse is _AST_PARSE
++        and rebuilder.TreeRebuilder is _TREE_REBUILDER
++        and vars(_TREE_REBUILDER) == snapshot[1]
++        and vars(rebuilder) == snapshot[0]
++        and vars(nodes) == snapshot[2]
++    )
++
++
++class _Plan:
++    """A recorded fresh rebuild; see the module docstring."""
++
++    __slots__ = ("classes", "conts", "fill", "imports", "assattr")
++
++    def instantiate(
++        self, manager: object
++    ) -> tuple[nodes.Module, rebuilder.TreeRebuilder]:
++        # ``object.__new__`` is what every planned class resolves to, and each
++        # node's fields are set by plain attribute stores in their recorded
++        # order -- the same stores the rebuilder and node constructors make,
++        # so the instances keep CPython's compact per-class layout (checked
++        # when the plan is made: no custom ``__setattr__``, no data
++        # descriptor on any stored name).
++        new = [_NEW(cls) for cls in self.classes]
++        conts: list[object] = []
++        append = conts.append
++        for kind, payload in self.conts:
++            if kind == 0:  # list of nodes
++                append([new[j] for j in payload])
++            elif kind == 1:  # dict: atom key -> container
++                append({key: conts[k] for key, k in payload})
++            elif kind == 2:  # list of atoms
++                append(list(payload))
++            else:
++                append(_generic(kind, payload, new, conts))
++        for obj, (store, args) in zip(new, self.fill):
++            store(obj, new, conts, *args)
++        builder = _TREE_REBUILDER(manager)  # type: ignore[arg-type]
++        builder._rebuilt_module = new[0]
++        builder._import_from_nodes = [
++            (new[j], conts[k].keys() if k is not None else names)  # type: ignore[attr-defined]
++            for j, k, names in self.imports
++        ]
++        builder._delayed_assattr = [new[j] for j in self.assattr]
++        return new[0], builder  # type: ignore[return-value]
++
++
++def _generic(kind: int, payload: tuple, new: list, conts: list) -> object:
++    items = [
++        v if tag == 0 else (new[v] if tag == 1 else conts[v]) for tag, v in payload
++    ]
++    if kind == 3:
++        return items
++    if kind == 4:
++        return tuple(items)
++    if kind == 5:
++        return set(items)
++    # kind 6: dict, payload holds alternating key/value encodings
++    return dict(zip(items[0::2], items[1::2]))
++
++
++def _make_plan(module: nodes.Module, builder: rebuilder.TreeRebuilder) -> _Plan:
++    NodeNG = nodes.NodeNG  # pylint: disable=invalid-name
++    order: list[NodeNG] = [module]
++    index: dict[int, int] = {id(module): 0}
++    seen_cont: set[int] = set()
++
++    def discover(value: object) -> None:
++        t = type(value)
++        if t in _ATOMS:
++            return
++        if isinstance(value, NodeNG):
++            if id(value) not in index:
++                index[id(value)] = len(order)
++                order.append(value)
++            return
++        if t is list or t is tuple or t is set or t is frozenset:
++            if id(value) in seen_cont:
++                return
++            seen_cont.add(id(value))
++            for v in value:  # type: ignore[attr-defined]
++                discover(v)
++            return
++        if t is dict:
++            if id(value) in seen_cont:
++                return
++            seen_cont.add(id(value))
++            for k, v in value.items():  # type: ignore[attr-defined]
++                if not _is_atom(k):
++                    raise _Ineligible
++                discover(v)
++            return
++        raise _Ineligible
++
++    pos = 0
++    while pos < len(order):
++        node = order[pos]
++        pos += 1
++        if (
++            type(node).__new__ is not _NEW
++            or type(node).__dictoffset__ == 0
++            or not hasattr(node, "__dict__")
++        ):
++            raise _Ineligible
++        for value in node.__dict__.values():
++            discover(value)
++    for node in order[1:]:
++        parent = node.__dict__.get("parent")
++        if parent is None or id(parent) not in index:
++            raise _Ineligible
++    if module.__dict__.get("parent") is not None:
++        raise _Ineligible
++
++    conts: list[tuple] = []
++    cont_index: dict[int, int] = {}
++    in_progress: set[int] = set()
++    keep_alive: list[object] = []
++
++    def enc(value: object) -> tuple[int, object]:
++        """0: atom, 1: node index, 2: container index."""
++        if _is_atom(value):
++            return (0, value)
++        if isinstance(value, NodeNG):
++            j = index.get(id(value))
++            if j is None:
++                raise _Ineligible
++            return (1, j)
++        return (2, cont(value))
++
++    def cont(value: object) -> int:
++        vid = id(value)
++        done = cont_index.get(vid)
++        if done is not None:
++            return done
++        if vid in in_progress:
++            raise _Ineligible
++        in_progress.add(vid)
++        keep_alive.append(value)
++        t = type(value)
++        if t is dict:
++            items = [(k, enc(v)) for k, v in value.items()]  # type: ignore[attr-defined]
++            if items and all(e[0] == 2 for _, e in items):
++                plan = (1, tuple((k, e[1]) for k, e in items))
++            else:
++                flat = []
++                for k, e in items:
++                    flat.append((0, k))
++                    flat.append(e)
++                plan = (6, tuple(flat))
++        else:
++            encs = [enc(v) for v in value]  # type: ignore[attr-defined]
++            if t is list and encs and all(e[0] == 1 for e in encs):
++                plan = (0, tuple(e[1] for e in encs))
++            elif t is list and all(e[0] == 0 for e in encs):
++                plan = (2, tuple(e[1] for e in encs))
++            elif t is list:
++                plan = (3, tuple(encs))
++            elif t is tuple:
++                plan = (4, tuple(encs))
++            elif t is set:
++                if not all(e[0] == 0 for e in encs):
++                    raise _Ineligible
++                plan = (5, tuple(encs))
++            else:
++                raise _Ineligible
++        in_progress.discard(vid)
++        cont_index[vid] = len(conts)
++        conts.append(plan)
++        return cont_index[vid]
++
++    fill = []
++    for node in order:
++        cls = type(node)
++        if cls.__setattr__ is not _SETATTR:
++            raise _Ineligible
++        shape = []
++        args = []
++        for attr, value in node.__dict__.items():
++            if type(attr) is not str or _is_data_descriptor(cls, attr):
++                raise _Ineligible
++            tag, v = enc(value)
++            shape.append((attr, tag))
++            args.append(v)
++        fill.append((_store_function(tuple(shape)), tuple(args)))
++
++    imports = []
++    for from_node, names in builder._import_from_nodes:
++        if id(from_node) not in index:
++            raise _Ineligible
++        if type(names) is tuple and not names:
++            imports.append((index[id(from_node)], None, names))
++        elif type(names) is type({}.keys()):
++            imports.append((index[id(from_node)], cont(dict(names.mapping)), None))
++        else:
++            raise _Ineligible
++    assattr = []
++    for delayed in builder._delayed_assattr:
++        if id(delayed) not in index:
++            raise _Ineligible
++        assattr.append(index[id(delayed)])
++
++    plan = _Plan()
++    plan.classes = tuple(type(n) for n in order)
++    plan.conts = tuple(conts)
++    plan.fill = tuple(fill)
++    plan.imports = tuple(imports)
++    plan.assattr = tuple(assattr)
++    return plan
++
++
++def lookup(key: tuple[str, str]) -> _Plan | None:
++    plan = _STATE.get(key)
++    return plan if type(plan) is _Plan else None
++
++
++def observe(
++    key: tuple[str, str], module: nodes.Module, builder: rebuilder.TreeRebuilder
++) -> None:
++    """Record a fresh rebuild of *key*, before anything else has seen it."""
++    state = _STATE.get(key)
++    if state is None:
++        if len(_STATE) < _MAX_KEYS:
++            _STATE[key] = 1
++        return
++    if type(state) is not int:
++        return
++    if state + 1 < _PLAN_AT:
++        _STATE[key] = state + 1
++        return
++    if _MAY_WARN.search(key[0]) is not None:
++        _STATE[key] = _INELIGIBLE
++        return
++    try:
++        _STATE[key] = _make_plan(module, builder)
++    except (_Ineligible, RecursionError):
++        _STATE[key] = _INELIGIBLE
+diff -ruN a/astroid/astroid/builder.py b/astroid/astroid/builder.py
+--- a/astroid/astroid/builder.py	2026-09-23 22:29:29.819392300 +0800
++++ b/astroid/astroid/builder.py	2026-09-23 22:29:30.784453100 +0800
+@@ -21,7 +21,7 @@
+ from tokenize import detect_encoding
+ from typing import TYPE_CHECKING, cast
+ 
+-from astroid import bases, modutils, nodes, raw_building, rebuilder, util
++from astroid import _lazy_body, _source_templates, bases, modutils, nodes, raw_building, rebuilder, util
+ from astroid.const import PY312_PLUS, PY314_PLUS
+ from astroid.exceptions import AstroidBuildingError, AstroidSyntaxError, InferenceError
+ 
+@@ -247,7 +247,15 @@
+                 except ImportError:
+                     modname = os.path.splitext(os.path.basename(path))[0]
+             # build astroid representation
+-            module, builder = self._data_build(data, modname, path)
++            # Deferred function bodies: dependency files only, see
++            # ``astroid/_lazy_body.py`` for the contract and its witnesses.
++            lazy = (
++                _lazy_body.ENABLED
++                and self._apply_transforms
++                and _lazy_body._norm(path) not in _lazy_body.EAGER_FILES
++                and _lazy_body.registry_is_stock(self._manager._transform)
++            )
++            module, builder = self._data_build(data, modname, path, lazy=lazy)
+             return self._post_build(module, builder, encoding)
+ 
+     def string_build(
+@@ -278,7 +286,16 @@
+         # needed while constructing this tree.  Release them before the
+         # transform walk so their transient state does not overlap the
+         # module's longer-lived analysis state.
+-        if type(builder) is _TREE_REBUILDER_TYPE:
++        lazy_module = builder._lazy_module
++        if lazy_module is not None:
++            # Parked bodies still need the source lines; the last one to
++            # materialise releases them (``LazyBody.materialise``).
++            builder._lazy_module = None
++            lazy_module.index = None  # scans are over; materialising needs lines only
++            if not lazy_module.pending:
++                lazy_module.rebuilder = None
++                lazy_module = None
++        if type(builder) is _TREE_REBUILDER_TYPE and lazy_module is None:
+             builder._data = None
+             builder._visit_meths.clear()
+         del builder
+@@ -289,9 +306,24 @@
+         return module
+ 
+     def _data_build(
+-        self, data: str, modname: str, path: str | None
++        self, data: str, modname: str, path: str | None, *, lazy: bool = False
+     ) -> tuple[nodes.Module, rebuilder.TreeRebuilder]:
+         """Build tree node from data and add some informations."""
++        # Generated source (``path is None``) built again with the same text
++        # and name re-issues the recorded fresh rebuild instead of parsing and
++        # rebuilding it; ``_post_build`` (transforms included) still runs on
++        # the new tree.  Contract and guards: ``astroid/_source_templates.py``.
++        template_key = None
++        if (
++            path is None
++            and _source_templates.ENABLED
++            and type(self) is AstroidBuilder
++            and _source_templates.pipeline_unchanged(_parse_string, _STOCK_PARSE_STRING)
++        ):
++            template_key = (data, modname)
++            plan = _source_templates.lookup(template_key)
++            if plan is not None:
++                return plan.instantiate(self._manager)
+         try:
+             node = _parse_string(data, type_comments=True, modname=modname)
+         except (TypeError, ValueError, SyntaxError, MemoryError) as exc:
+@@ -316,7 +348,18 @@
+                 and os.path.splitext(os.path.basename(path))[0] == "__init__"
+             )
+         builder = rebuilder.TreeRebuilder(self._manager, data)
++        if lazy:
++            _lazy_body.init_visit_code()
++            walk_visitor = self._manager._transform
++            builder._lazy_module = _lazy_body.LazyModule(
++                builder,
++                walk_visitor,
++                _lazy_body.snapshot_visitor(walk_visitor),
++                getattr(node, "_astroid_type_comments", True),
++            )
+         module = builder.visit_module(node, modname, node_file, package)
++        if template_key is not None:
++            _source_templates.observe(template_key, module, builder)
+         return module, builder
+ 
+     def add_from_names_to_locals(
+@@ -649,4 +692,9 @@
+             raise
+ 
+         parsed = ast.parse(data + "\n", type_comments=False)
++        # Deferred bodies re-parse their source with the mode that succeeded.
++        parsed._astroid_type_comments = False
+     return parsed
++
++
++_STOCK_PARSE_STRING = _parse_string
+diff -ruN a/astroid/astroid/nodes/scoped_nodes/scoped_nodes.py b/astroid/astroid/nodes/scoped_nodes/scoped_nodes.py
+--- a/astroid/astroid/nodes/scoped_nodes/scoped_nodes.py	2026-09-23 22:29:29.930316400 +0800
++++ b/astroid/astroid/nodes/scoped_nodes/scoped_nodes.py	2026-09-23 22:29:30.775153900 +0800
+@@ -1368,6 +1368,26 @@
+         self.doc_node = doc_node
+         self.type_params = type_params or []
+ 
++    def __getattr__(self, name: str):
++        """Materialise a deferred body on its first read.
++
++        Reached only for attributes missing from the instance, so an ordinary
++        (eager) function never pays for it. A dependency-module build may park
++        a body (``astroid/_lazy_body.py``): ``body`` and ``locals`` are then
++        absent and the first read through normal attribute access rebuilds the
++        body exactly as the eager build would have. Everything else keeps the
++        default ``AttributeError``.
++        """
++        if name == "body" or name == "locals":
++            state = self.__dict__.get("_lazy_body")
++            if state is not None:
++                return state.resolve(self, name, sys._getframe(1))
++        raise AttributeError(
++            f"'{type(self).__name__}' object has no attribute '{name}'",
++            name=name,
++            obj=self,
++        )
++
+     @cached_property
+     def extra_decorators(self) -> list[node_classes.Call]:
+         """The extra decorators that this function can have.
+@@ -1381,7 +1401,21 @@
+             return []
+ 
+         decorators: list[node_classes.Call] = []
+-        for assign in frame._assign_nodes_in_scope:
++        # Only an ``Assign`` whose target's frame *is* the class can contribute
++        # (the ``assign_node.frame() == frame`` test below).  Every node inside
++        # a nested ``FunctionDef``/``AsyncFunctionDef``/``ClassDef`` has that
++        # scope (or one below it) as its frame, so those subtrees are skipped
++        # rather than scanned: the answer is the same list, in the same order,
++        # and a deferred method body (``astroid/_lazy_body.py``) is not built
++        # just to be filtered out.  An already computed class-wide list is used
++        # as is.  Exact types only: a subclass may redefine ``frame``.
++        assigns = frame.__dict__.get("_assign_nodes_in_scope")
++        if assigns is None:
++            if type(frame) is ClassDef:
++                assigns = _frame_level_assigns(frame.body)
++            else:
++                assigns = frame._assign_nodes_in_scope
++        for assign in assigns:
+             if isinstance(assign.value, node_classes.Call) and isinstance(
+                 assign.value.func, node_classes.Name
+             ):
+@@ -1852,6 +1886,33 @@
+         return self
+ 
+ 
++def _frame_level_assigns(children) -> list[node_classes.Assign]:
++    """``ClassDef._assign_nodes_in_scope`` without nested-scope subtrees.
++
++    Mirrors the polymorphic traversal (``MultiLineBlockNode`` blocks in field
++    order, everything else through its own cached property) and drops the
++    subtrees of exact ``FunctionDef``/``AsyncFunctionDef``/``ClassDef``
++    children, whose assignments never have the enclosing class as frame.
++    """
++    found: list[node_classes.Assign] = []
++    for child in children:
++        cls = type(child)
++        if cls is FunctionDef or cls is AsyncFunctionDef or cls is ClassDef:
++            continue
++        if (
++            isinstance(child, _base_nodes.MultiLineBlockNode)
++            and cls._assign_nodes_in_scope is _MULTI_LINE_ASSIGNS
++        ):
++            for block in child._multi_line_blocks:
++                found.extend(_frame_level_assigns(block))
++        else:
++            found.extend(child._assign_nodes_in_scope)
++    return found
++
++
++_MULTI_LINE_ASSIGNS = _base_nodes.MultiLineBlockNode.__dict__["_assign_nodes_in_scope"]
++
++
+ class AsyncFunctionDef(FunctionDef):
+     """Class representing an :class:`ast.FunctionDef` node.
+ 
+diff -ruN a/astroid/astroid/rebuilder.py b/astroid/astroid/rebuilder.py
+--- a/astroid/astroid/rebuilder.py	2026-09-23 22:29:29.940088000 +0800
++++ b/astroid/astroid/rebuilder.py	2026-09-23 22:29:30.780544800 +0800
+@@ -18,7 +18,7 @@
+ from tokenize import TokenError, TokenInfo, generate_tokens
+ from typing import TYPE_CHECKING, Final, TypeVar, cast, overload
+ 
+-from astroid import nodes
++from astroid import _lazy_body, nodes
+ from astroid._ast import (
+     BIN_OP_CLASSES,
+     BOOL_OP_CLASSES,
+@@ -86,6 +86,9 @@
+         self._visit_meths: dict[
+             type[ast.AST], Callable[[ast.AST, nodes.NodeNG], nodes.NodeNG]
+         ] = {}
++        # Deferred-body context (``astroid._lazy_body``); None = fully eager,
++        # which is every rebuild except a pylint dependency-module build.
++        self._lazy_module: _lazy_body.LazyModule | None = None
+ 
+     def _get_doc(self, node: T_Doc) -> tuple[T_Doc, ast.Constant | None]:
+         """Return the doc ast node."""
+@@ -1383,9 +1386,32 @@
+         type_comment_annotation = self.check_function_type_comment(node, newnode)
+         if type_comment_annotation:
+             type_comment_returns, type_comment_args = type_comment_annotation
++        # Deferred body (contract in ``astroid/_lazy_body.py``): only inside a
++        # dependency-module build, never with PEP 695 type parameters (their
++        # locals follow the body's), and only when ``scan`` proves the body
++        # records nothing outside the function.
++        lazy_flags = None
++        lazy_module = self._lazy_module
++        if lazy_module is not None and not (PY312_PLUS and node.type_params):
++            lazy_flags = (
++                _lazy_body.scan(lazy_module.source_index(), node, node.body)
++                if node.body and self._data
++                else None
++            )
++            if lazy_flags is None:
++                _lazy_body.STATS["ineligible"] += 1
++            elif lazy_flags:
++                if lazy_flags & 1:
++                    self._rebuilt_module.has_with_node = True
++                if lazy_flags & 2:
++                    self._rebuilt_module.has_nonlocal_node = True
+         newnode.postinit(
+             args=self.visit(node.args, newnode),
+-            body=[self.visit(child, newnode) for child in node.body],
++            body=(
++                [self.visit(child, newnode) for child in node.body]
++                if lazy_flags is None
++                else []
++            ),
+             decorators=decorators,
+             returns=returns,
+             type_comment_returns=type_comment_returns,
+@@ -1400,6 +1426,8 @@
+         )
+         self._global_names.pop()
+         parent.set_local(newnode.name, newnode)
++        if lazy_flags is not None:
++            _lazy_body.defer(newnode, node, node.body, lazy_module, self._data)
+         return newnode
+ 
+     def visit_functiondef(
+diff -ruN a/astroid/astroid/transforms.py b/astroid/astroid/transforms.py
+--- a/astroid/astroid/transforms.py	2026-09-23 22:29:29.942042000 +0800
++++ b/astroid/astroid/transforms.py	2026-09-23 22:29:30.781522100 +0800
+@@ -317,6 +317,10 @@
+         state = self.__dict__.copy()
+         state.pop("_builtin_transform_callbacks", None)
+         state.pop("_builtin_callback_ids", None)
++        # Same for the deferred-body registry record: a restored visitor has
++        # none, so ``_lazy_body.registry_is_stock`` answers False there.
++        state.pop("_lazy_stock_snapshot", None)
++        state.pop("_lazy_snapshot_visitor", None)
+         return state
+ 
+     def __init__(self) -> None:
+@@ -372,6 +376,14 @@
+         self._builtin_callback_ids = frozenset(
+             id(callback) for callback in self._builtin_transform_callbacks
+         )
++        # The exact bundled registry, entry tuples by identity, for deferred
++        # function bodies (``astroid/_lazy_body.py``): a dependency build may
++        # defer only while the live registry still equals this record, and a
++        # deferred body is later transformed by a visitor holding this record.
++        self._lazy_stock_snapshot = {
++            cls: tuple(bucket) for cls, bucket in self.transforms.items() if bucket
++        }
++        self._lazy_snapshot_visitor = None
+ 
+     def is_builtin_transform_callback(self, callback: object) -> bool:
+         """Whether *callback* is the exact object from bundled-brain setup."""
+diff -ruN a/pylint/pylint/lint/pylinter.py b/pylint/pylint/lint/pylinter.py
+--- a/pylint/pylint/lint/pylinter.py	2026-09-23 22:29:30.360832500 +0800
++++ b/pylint/pylint/lint/pylinter.py	2026-09-23 22:29:30.672047600 +0800
+@@ -24,7 +24,7 @@
+ import astroid
+ import astroid.builder
+ import astroid.modutils
+-from astroid import nodes
++from astroid import _lazy_body, nodes
+ 
+ from pylint import checkers, exceptions, interfaces, reporters
+ from pylint.checkers.base_checker import BaseChecker
+@@ -764,22 +764,38 @@
+         # The context manager also opens all checkers and sets up the PyLinter class.
+         with augmented_sys_path(extra_packages_paths):
+             with self._astroid_module_checker() as check_astroid_module:
+-                # Get the AST for each FileItem.
+-                ast_per_fileitem = self._get_asts(fileitems, data, reporter)
++                try:
++                    # Get the AST for each FileItem.
++                    ast_per_fileitem = self._get_asts(
++                        fileitems, data, reporter, defer_dependency_bodies=True
++                    )
+ 
+-                # Lint each AST.
+-                self._lint_files(ast_per_fileitem, check_astroid_module, reporter)
++                    # Lint each AST.
++                    self._lint_files(ast_per_fileitem, check_astroid_module, reporter)
++                finally:
++                    _lazy_body.configure(False)
+ 
+     def _get_asts(
+         self,
+         fileitems: Iterator[FileItem],
+         data: str | None,
+         progress_reporter: ProgressReporter,
++        defer_dependency_bodies: bool = False,
+     ) -> dict[FileItem, nodes.Module | None]:
+         """Get the AST for all given FileItems."""
+         ast_per_fileitem: dict[FileItem, nodes.Module | None] = {}
+ 
+         progress_reporter.start_get_asts()
++        if defer_dependency_bodies and data is None:
++            # Sequential run: imported dependency files may park function
++            # bodies until first read (contract: ``astroid/_lazy_body.py``).
++            # The lint targets are named first so they always build eagerly,
++            # even when one target imports another before its own turn. The
++            # generator is drained here, where its first step (file expansion
++            # and its messages) already ran, and ``should_analyze_file`` has
++            # no dependence on AST state.
++            fileitems = list(fileitems)
++            _lazy_body.configure(True, [item.filepath for item in fileitems])
+ 
+         for fileitem in fileitems:
+             progress_reporter.get_ast_for_file(fileitem.filepath)

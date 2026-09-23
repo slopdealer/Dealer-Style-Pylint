@@ -15918,7 +15918,7 @@
         {
             "type": "refactor",
             "symbol": "duplicate-code",
-            "message": "Similar lines in 2 files\n==urllib3.connection:[653:668]\n==urllib3.contrib.emscripten.connection:[216:230]\n        self.key_file = key_file\n        self.cert_file = cert_file\n        self.key_password = key_password\n        self.ssl_context = ssl_context\n        self.server_hostname = server_hostname\n        self.assert_hostname = assert_hostname\n        self.assert_fingerprint = assert_fingerprint\n        self.ssl_version = ssl_version\n        self.ssl_minimum_version = ssl_minimum_version\n        self.ssl_maximum_version = ssl_maximum_version\n        self.ca_certs = ca_certs and os.path.expanduser(ca_certs)\n        self.ca_cert_dir = ca_cert_dir and os.path.expanduser(ca_cert_dir)\n        self.ca_cert_data = ca_cert_data\n\n        # cert_reqs depends on ssl_context so calculate last.",
+            "message": "Similar lines in 2 files\n==urllib3.connection:[653:668]\n==urllib3.contrib.emscripten.connection:[216:230]\n        self.key_file = key_file\n        self.cert_file = cert_file\n        self.key_password = key_password\n        self.ssl_context = ssl_context\n        self.server_hostname = server_hostname\n        self.assert_hostname = assert_hostname\n        self.assert_fingerprint = assert_fingerprint\n        self.ssl_version = ssl_version\n        self.ssl_minimum_version = ssl_minimum_version\n        self.ssl_maximum_version = ssl_maximum_version\n        self.ca_certs = ca_certs and os.path.expanduser(ca_certs)\n        self.ca_cert_dir = ca_cert_dir and os.path.expanduser(ca_cert_dir)\n        self.ca_cert_data = ca_cert_data\n",
             "messageId": "R0801",
             "confidence": "UNDEFINED",
             "module": "urllib3.util.ssl_",
@@ -15933,7 +15933,7 @@
         {
             "type": "refactor",
             "symbol": "duplicate-code",
-            "message": "Similar lines in 2 files\n==urllib3.connection:[642:653]\n==urllib3.contrib.emscripten.connection:[204:214]\n        super().__init__(\n            host,\n            port=port,\n            timeout=timeout,\n            source_address=source_address,\n            blocksize=blocksize,\n            socket_options=socket_options,\n            proxy=proxy,\n            proxy_config=proxy_config,\n        )",
+            "message": "Similar lines in 2 files\n==urllib3.connection:[642:653]\n==urllib3.contrib.emscripten.connection:[204:214]\n        super().__init__(\n            host,\n            port=port,\n            timeout=timeout,\n            source_address=source_address,\n            blocksize=blocksize,\n            socket_options=socket_options,\n            proxy=proxy,\n            proxy_config=proxy_config,\n        )\n",
             "messageId": "R0801",
             "confidence": "UNDEFINED",
             "module": "urllib3.util.ssl_",
@@ -15948,7 +15948,7 @@
         {
             "type": "refactor",
             "symbol": "duplicate-code",
-            "message": "Similar lines in 2 files\n==requests.adapters:[642:647]\n==requests.sessions:[266:271]\n            stream=stream,\n            timeout=timeout,\n            verify=verify,\n            cert=cert,\n            proxies=proxies,",
+            "message": "Similar lines in 2 files\n==requests.adapters:[642:647]\n==requests.sessions:[266:271]\n                    stream=stream,\n                    timeout=timeout,\n                    verify=verify,\n                    cert=cert,\n                    proxies=proxies,",
             "messageId": "R0801",
             "confidence": "UNDEFINED",
             "module": "urllib3.util.ssl_",

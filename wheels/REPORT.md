@@ -1,111 +1,51 @@
-# Release packaging gate — RC2 `+league.2`
+# Wheels-v3 release-gate report
 
 ## Outcome
 
-**PASS.** The RC2 `+league.2` wheels, find-links page, fresh installations, both-entry corpus parity, console boundary witness, and byte-for-byte rebuild have all passed. No prior `+league.1` artifact is being treated as a result.
+**PASS — all requested packaging acceptance items passed on the final `+league.3` wheel bytes.**
 
-| Acceptance item | Result | Receipt |
-|---|---|---|
-| Rebuild Astroid and Pylint wheels from BASE as `+league.2` | PASS | `receipts/wheel-inspection.json` |
-| Console entry point targets `pylint._console:_run_pylint_console` | PASS | `receipts/wheel-inspection.json`, `receipts/console-boundary.json` |
-| Hash-pinned find-links page and two-line install instructions | PASS | `find-links/index.html`, `INSTALL.md` |
-| Fresh CPython 3.11, 3.13, and pinned 3.14 installs | PASS | `receipts/install-3.11.json`, `receipts/install-3.13.json`, `receipts/install-3.14.json` |
-| Seven-phase corpus parity at `pylint` and `python -m pylint` | PASS | `receipts/fresh-venv-parity.json`, `receipts/parity-audit.json` |
-| `pylint --version` reports local labels | PASS | `receipts/fresh-venv-parity.json`, `receipts/console-boundary.json` |
-| Byte-for-byte reproducible second build | PASS | `receipts/build-reproducibility.json` |
+- **PASS — rebuild and labels:** Astroid and Pylint wheels built from BASE as `+league.3`; [wheel-inspection.json](receipts/wheel-inspection.json) records ZIP/RECORD/source identity and hashes.
+- **PASS — console entry point:** wheel metadata targets `pylint._console:_run_pylint_console`; [console-boundary.json](receipts/console-boundary.json) passes 21 ownership/decline cases.
+- **PASS — find-links and fresh installs:** hash-pinned [index.html](find-links/index.html) and two-line [INSTALL.md](INSTALL.md); fresh CPython 3.11/3.13/pinned 3.14 receipts all pass.
+- **PASS — both-entry corpus parity:** [fresh-venv-parity.json](receipts/fresh-venv-parity.json) records 63 processes and 42/42 installed-vs-stock comparisons across seven phases, with matching normalized JSON2 and exits.
+- **PASS — version and reproducibility:** both entries report the `+league.3` labels; [build-reproducibility.json](receipts/build-reproducibility.json) records byte-identical second builds.
 
-## Scope and inputs
+No uploads or external publication actions were performed. No timing claim is made by this packaging gate.
 
-- Scratch: `/opt/zkgolf/corpus/Leagues/scouts/RELEASE-GATES/wheels-final4`
-- BASE: `/opt/zkgolf/corpus/Leagues/scouts/RELEASE-RC2/tree-final`
-- Reusable packaging lane: `/opt/zkgolf/corpus/Leagues/scouts/RELEASE-2/packaging`
-- Console patch: `/opt/zkgolf/corpus/Leagues/scouts/RELEASE-RC/repair/packaging-metadata/console-entry-point.patch`
-- CPU affinity: `taskset -c 44-47`
+## Scope and acceptance mapping
 
-Detailed receipts and reproduction commands will be added as each checkpoint completes.
+- Rebuild Astroid and Pylint from `RELEASE-RC2/tree-v3` with local labels `+league.3`.
+- Apply the supplied console-entry metadata patch so the installed `pylint` script targets `pylint._console:_run_pylint_console`.
+- Regenerate a hash-pinned `find-links/index.html`, install from it into fresh CPython 3.11, 3.13, and pinned 3.14 environments.
+- Run all seven corpus phases through both `pylint` and `python -m pylint`, comparing normalized JSON2 and exit status to stock.
+- Verify `pylint --version`, wheel hashes, and byte-for-byte reproducibility from a second build.
 
-## Staging checkpoint
+Receipts are linked in the outcome and detailed gate sections below.
 
-The staging roots are complete pinned upstream projects with the RC2 package directories overlaid:
+## Preparation receipt
 
-- `src/astroid/`: upstream packaging plus BASE `astroid/astroid/`; 97 Python package files.
-- `src/pylint/`: upstream packaging plus BASE `pylint/pylint/`; 183 Python package files.
-- Upstream-declared Pylint package data `pylint/py.typed` and `pylint/testutils/testing_pylintrc` are present.
-- The staged versions are `4.4.0-dev0+league.2` and `4.1.0-dev0+league.2`.
-- Pylint metadata pins `astroid==4.4.0.dev0+league.2`.
-- The supplied patch is copied at [`receipts/console-entry-point.patch`](receipts/console-entry-point.patch), SHA-256 `26dc9907860bd296a5f523361b08bf018133128df53733e9cc5c7e7068db33ab`, and the staged script target is `pylint._console:_run_pylint_console`.
+The protected inputs are `/opt/zkgolf/corpus/Leagues/scouts/RELEASE-RC2/tree-v3` (BASE), the pinned packaging trees under `/opt/zkgolf/corpus/Leagues/fireworks-deepseek/pylint-v5/workspace/upstream`, and the supplied patch at `/opt/zkgolf/corpus/Leagues/scouts/RELEASE-RC/repair/packaging-metadata/console-entry-point.patch`. The reusable RELEASE-2 lane contains the build recipe, inspection/parity scripts, and prior uv environments. Its scripts are being copied into this scratch lane and adjusted mechanically for `+league.3`, the `_console:_run_pylint_console` target, and this lane's receipts; protected inputs remain read-only.
 
-The staging source and copied reusable scripts compile successfully under the host Python. Old copied upstream `build/` and `*.egg-info` directories were moved under `build-work/old-staging-artifacts/` inside scratch before building so generated metadata cannot be reused accidentally.
+Scratch staging completed: upstream project metadata and resources were copied, BASE's Astroid and Pylint runtime packages overlaid, and `pylint/py.typed` plus `pylint/testutils/testing_pylintrc` restored. The supplied patch is retained at `receipts/console-entry-point.patch` (SHA-256 `26dc9907860bd296a5f523361b08bf018133128df53733e9cc5c7e7068db33ab`). The staged local labels are `4.4.0-dev0+league.3` and `4.1.0-dev0+league.3`; Pylint metadata has the exact paired Astroid requirement and the requested console target. A preliminary checker error resulted solely from passing TOML to Python's parser; Python source checks are rerun separately below.
 
-## First wheel build
+The corrected source/TOML verification passed on the reusable CPython 3.11 interpreter. Staging contains 99 Astroid and 183 Pylint Python files plus the two required Pylint package-data files.
 
-The wheel builds used `uv 0.12.17`, `SOURCE_DATE_EPOCH=1704067200`, a scratch-local `UV_CACHE_DIR`, scratch `TMPDIR`, and `taskset -c 44-47`. The initial Astroid invocation briefly resolved its output/cache relative to `src/astroid`; that wheel was moved within scratch, and the independent second build used the corrected absolute paths. Both final wheels are pure Python and passed [`receipts/wheel-inspection.json`](receipts/wheel-inspection.json): ZIP integrity, every `RECORD` hash and size, exact package Python-source identity, local versions, exact paired Astroid dependency, Pylint package data, and all four console scripts.
+Both wheels built successfully with uv 0.12.17's cached build isolation, `SOURCE_DATE_EPOCH=1704067200`, and affinity 42–43. Build commands were `uv build --offline --wheel --out-dir dist src/astroid` and the corresponding Pylint command; output names are the expected `+league.3` `py3-none-any` wheels.
 
-| Wheel | Size | SHA-256 |
-|---|---:|---|
-| `dist/astroid-4.4.0.dev0+league.2-py3-none-any.whl` | 318,538 bytes | `74500fd8a370a9efa330ad848a686c9bc728a12020a962239c29c309c3749e75` |
-| `dist/pylint-4.1.0.dev0+league.2-py3-none-any.whl` | 603,362 bytes | `9a6718f1dacf6b3fec59ef2638bf8b9cb9eb415c45609e25a181ef8a2c53c650` |
+Wheel inspection passed: [receipts/wheel-inspection.json](receipts/wheel-inspection.json) verifies ZIP integrity, every `RECORD` hash and size, metadata versions and `Requires-Python`, exact `astroid==4.4.0.dev0+league.3`, the four Pylint entry points with `pylint = pylint._console:_run_pylint_console`, package data, and byte-exact identity of all staged Python files. The hashes are Astroid `13c1050e907523251204af121ed2ed14ae1142b251024bd6fc74e6c07ae5bdd3` (334,092 bytes) and Pylint `55d6c0090e594c50fcfe5c869327e21cc9a5f7aea5fdda3892f83987b900fe0f` (603,672 bytes).
 
-The generated Pylint entry-point metadata is exactly `pylint = pylint._console:_run_pylint_console`; the remaining upstream `pylint-config`, `pyreverse`, and `symilar` entries are retained.
+[find-links/index.html](find-links/index.html) was regenerated from those hashes, with relative sibling `dist/` links and `data-requires-python=">=3.10.0"`. [INSTALL.md](INSTALL.md) now contains the two exact `+league.3` pip commands.
 
-## Find-links and install instructions
+Fresh-install receipts [install-3.11.json](receipts/install-3.11.json), [install-3.13.json](receipts/install-3.13.json), and [install-3.14.json](receipts/install-3.14.json) all pass. The venvs are CPython 3.11.16, 3.13.15, and pinned 3.14.0; each installed Astroid then Pylint from the local page, passed `pip check`, imported the local packages, reported both local labels, recorded exactly one generated `pylint` launcher, and exposed all four console entry points. The installed metadata target is `pylint._console:_run_pylint_console` in every version.
 
-[`find-links/index.html`](find-links/index.html) was regenerated from the two wheel files. It contains sibling-relative links to `dist/`, SHA-256 fragments matching the inspection receipt, and `data-requires-python=">=3.10.0"` on both links. [`INSTALL.md`](INSTALL.md) contains the two exact `pip install --find-links` lines for the `+league.2` pins plus the local file URL used by the fresh-install runner.
+The full matrix receipt [fresh-venv-parity.json](receipts/fresh-venv-parity.json) is PASS: 63 processes (3 routes × 7 phases × 3 Python versions), empty stderr, valid JSON2, and 42/42 installed-vs-stock comparisons matching normalized messages and exit bitmasks. Both installed entries matched one another on every phase and version. The runner used the pinned corpus cwd, league rcfile, `--jobs=1 --persistent=no --score=n --reports=n --output-format=json2`, `PYTHONHASHSEED=0`, and CPUs 42/43.
 
-## Build reproducibility
+Independent audit [parity-audit.json](receipts/parity-audit.json) passed without rerunning Pylint: all stored raw and normalized hashes, complete JSON2 statistics and message fields after only the established R0801 quoted-line normalization, empty stderr, and exit codes were reproduced. Of 42 installed comparisons, 18 raw JSON documents were identical and 24 differed only in the permitted R0801 representation/order while canonical comparison passed.
 
-The second independent build used the same staged inputs, `uv 0.12.17`, `SOURCE_DATE_EPOCH=1704067200`, and `taskset -c 44-47`, writing to `build-work/repro-dist/`. `cmp` and SHA-256 matched both first-build wheels byte-for-byte. See [`receipts/build-reproducibility.json`](receipts/build-reproducibility.json).
+The BASE lifecycle implementation was reviewed before the console witness: `pylint._console:_run_pylint_console` performs RECORD ownership checks and uses the strict FastExit boundary on eligible CPython 3.14 console launches; output closers, pre-existing callbacks, live threads, wrappers, and copied scripts decline automatically. The adapted witness below records those decisions and uses only CPUs 42/43.
 
-## Fresh installation checkpoint
+For the supplemental lifecycle-only witness, coverage 7.16.1 (already present in the reusable prior 3.14 environment) was copied into the scratch 3.14 venv after the fresh-install receipt had been frozen. The required fresh-install/parity environments were not modified by this addition.
 
-Fresh uv-seeded environments were created at `venvs/3.11`, `venvs/3.13`, and `venvs/3.14` using the reusable CPython 3.11/3.13 interpreters and the pinned CPython 3.14 interpreter. Each installed, in order, `astroid==4.4.0.dev0+league.2` and `pylint==4.1.0.dev0+league.2` through the local `find-links/index.html`; `pip check` and import probes passed. The receipts also verify that imports resolve inside the new venv, the generated `pylint` launcher appears exactly once in installed `RECORD`, both upstream-declared Pylint data files exist, and all expected entry points are present: [`receipts/install-3.11.json`](receipts/install-3.11.json), [`receipts/install-3.13.json`](receipts/install-3.13.json), and [`receipts/install-3.14.json`](receipts/install-3.14.json).
+The final-wheel boundary receipt [console-boundary.json](receipts/console-boundary.json) is PASS for 21 cases on affinity [42, 43]. Direct, PATH, symlink, and `python SCRIPT` launches reached the owned 3.14 fast path; copied scripts, raw `exec`, `runpy`, private/public callers, source shadows, duplicate metadata, pre-existing callbacks, and live threads declined. Console and module output files were complete and equal. The strict console path declined on output closers and a late plugin atexit callback, preserving the callback's buffered bytes; coverage 7.16.1 retained data; 3.11 and 3.13 fell back to ordinary finalization.
 
-## Corpus parity checkpoint
-
-The installed wheels were run from the corpus cwd with the required rcfile and flags through both installed routes, alongside a pinned-stock oracle, under `PYTHONHASHSEED=0`, `PYTHONNOUSERSITE=1`, `PYTHONUTF8=1`, and cores 44–46. All seven phases (`startup`, `werkzeug`, `jinja2`, `click`, `web`, `rich`, `click-ext`) passed on each of CPython 3.11, 3.13, and 3.14. The result is 63 valid JSON2 processes, 42 installed-vs-stock comparisons, empty stderr, equal normalized messages after the established R0801 source-line normalization, equal JSON2 exit bitmasks, and equal installed entry points. The complete raw-output receipt is [`receipts/fresh-venv-parity.json`](receipts/fresh-venv-parity.json).
-
-The independent audit re-read all 126 stored stdout/stderr files and reproduced their hashes, normalized hashes, complete JSON2 statistics, every message field after only the R0801 rule, and exits. It reports 17 raw JSON2 equalities and 25 canonical-only equalities: [`receipts/parity-audit.json`](receipts/parity-audit.json).
-
-## Console-entry boundary checkpoint
-
-The adapted reusable installed-wheel witness passed all 21 cases on CPython 3.14/core 44. The RECORD-owned direct/PATH/symlink/Python-script forms reached the fast-exit path; copied scripts, raw exec, runpy, private/public callers, source shadows, duplicate metadata, pre-existing callbacks, live threads, coverage, and 3.11/3.13 declined as required. Console and module output files were complete and equal. RC2's strict console guard declined on an output-file closer and on the late plugin callback, preserving the late callback's buffered file; coverage saved data for 183 installed Pylint Python files. The full receipt is [`receipts/console-boundary.json`](receipts/console-boundary.json).
-
-## Version-label confirmation
-
-Every installed version command in the parity receipt passed for both entries on all three interpreters and showed:
-
-```text
-pylint 4.1.0-dev0+league.2
-astroid 4.4.0-dev0+league.2
-```
-
-The console and module version output was identical within each interpreter.
-
-## Reproduction
-
-From this directory, the corrected build shape was:
-
-```console
-SCRATCH="$PWD"
-cd "$SCRATCH/src/astroid"
-SOURCE_DATE_EPOCH=1704067200 UV_CACHE_DIR="$SCRATCH/build-work/uv-cache" TMPDIR="$SCRATCH/build-work/tmp" taskset -c 44-47 uv build --wheel --out-dir "$SCRATCH/dist"
-cd "$SCRATCH/src/pylint"
-SOURCE_DATE_EPOCH=1704067200 UV_CACHE_DIR="$SCRATCH/build-work/uv-cache" TMPDIR="$SCRATCH/build-work/tmp" taskset -c 44-47 uv build --wheel --out-dir "$SCRATCH/dist"
-```
-
-Run it once from each of `src/astroid/` and `src/pylint/`, then repeat with `build-work/repro-dist/`. The installed gate is:
-
-```console
-taskset -c 44-47 python3.14 scripts/create_fresh_venvs.py --versions 3.11 3.13 3.14
-taskset -c 44-47 python3.14 scripts/validate_installed_corpus.py --versions 3.11 3.13 3.14
-```
-
-The scripts record all raw output and compare normalized JSON2 plus exit bitmasks to the pinned-stock oracle.
-
-## What remains untested
-
-This gate does not claim full upstream suites, CPython 3.10/3.12, Windows/macOS/PyPy, remote HTTP hosting, or timings. It does not cover `--jobs=N`, persistent mode, or the wider plugin/third-corpus gates assigned elsewhere. Coverage 7.16.1 was installed only in the scratch 3.14 venv for the boundary witness and is not a wheel dependency. No upload or external publication was performed.
-
-## Release recommendation
-
-**The `+league.2` artifacts pass this packaging gate; after the other release gates pass, publish these exact wheel hashes and the accompanying find-links page.**
+Reproducibility receipt [build-reproducibility.json](receipts/build-reproducibility.json) is PASS. A second offline uv build using the same staged inputs, `SOURCE_DATE_EPOCH=1704067200`, uv 0.12.17/setuptools 84.0.0, and CPUs 42–43 produced byte-identical files: Astroid 334,092 bytes / `13c1050e907523251204af121ed2ed14ae1142b251024bd6fc74e6c07ae5bdd3`; Pylint 603,672 bytes / `55d6c0090e594c50fcfe5c869327e21cc9a5f7aea5fdda3892f83987b900fe0f`.
